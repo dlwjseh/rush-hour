@@ -1,0 +1,328 @@
+import RealityKit
+import RushHourCore
+
+/// 차 한 대를 3D 덩어리로 만든다.
+///
+/// 외부 모델 파일을 쓰지 않고 박스와 실린더만 조합한다 —
+/// 색·비율을 코드에서 바로 고칠 수 있어서 확인 주기가 짧다.
+///
+/// 길이는 **항상 +x 방향**으로 만들고, **+x가 앞**이다.
+/// 세로 차는 `BoardGeometry.rotation(for:)`으로 돌려 세운다.
+///
+/// 실루엣이 하나로 읽히게 하는 게 조형의 전부다:
+/// 차체 → 유리창 띠 → 지붕을 층으로 쌓고, 유리만 광택을 줘서 층 사이를 갈라 놓는다.
+/// 지붕을 흰 덩어리로 얹으면 차 위에 다른 물건이 올라앉은 것처럼 보인다.
+@MainActor
+enum VehicleModel {
+
+    /// 차 한 대. 보드 위 제 위치에 놓인 채로 나온다.
+    ///
+    /// 반환된 엔티티의 `name`에 차 id를 박아둔다 — 5단계에서 탭한 엔티티가 어느 차인지 되찾아야 한다.
+    static func make(_ vehicle: Vehicle) -> Entity {
+        // 루트는 **회전하지 않는다.** 그림자를 빛 반대쪽으로 미는 오프셋이 월드 기준이라,
+        // 루트가 돌아가면 세로 차의 그림자만 엉뚱한 쪽으로 밀린다.
+        // 회전은 차체(chassis)와 그림자가 각자 진다.
+        let root = Entity()
+        root.name = name(forVehicleID: vehicle.id)
+        root.position = BoardGeometry.center(of: vehicle)
+
+        let chassis = Entity()
+        chassis.name = chassisName
+        chassis.orientation = BoardGeometry.rotation(for: vehicle.orientation)
+
+        let color = color(of: vehicle)
+        let (length, width) = BoardGeometry.footprint(of: vehicle)
+
+        // 2칸은 승용차, 3칸 이상은 트럭. 실루엣이 달라야 길이를 눈으로 세지 않는다.
+        if vehicle.length <= 2 {
+            buildCar(on: chassis, length: length, width: width, color: color)
+        } else {
+            buildTruck(on: chassis, length: length, width: width, color: color)
+        }
+
+        root.addChild(ShadowDecal.make(for: vehicle))
+        root.addChild(chassis)
+
+        // 손가락이 이 차를 집을 수 있게 한다. 집기 판정은 **루트가 받는다** —
+        // 차체 조각마다 붙이면 유리창을 짚었는지 바퀴를 짚었는지에 따라 결과가 달라진다.
+        root.components.set(InputTargetComponent())
+        root.components.set(CollisionComponent(shapes: [pickShape(for: vehicle)]))
+
+        return root
+    }
+
+    /// 엔티티 이름 ↔ 차 id. 만드는 쪽과 되찾는 쪽이 같은 규칙을 쓰게 한 곳에 둔다.
+    static func name(forVehicleID id: Int) -> String { "vehicle-\(id)" }
+
+    static func vehicleID(fromName name: String) -> Int? {
+        name.hasPrefix("vehicle-") ? Int(name.dropFirst("vehicle-".count)) : nil
+    }
+
+    /// 차 색. 조형과 "갈 수 있는 칸" 표시가 같은 색을 써야 둘이 한 차로 읽힌다.
+    static func color(of vehicle: Vehicle) -> DioramaColor {
+        vehicle.isTarget ? Diorama.tomato : Diorama.bodyColor(forVehicleID: vehicle.id)
+    }
+
+    // MARK: - 집기
+
+    private static let chassisName = "chassis"
+
+    /// 집힌 차가 떠오르는 높이.
+    private static let lift: Float = 0.005
+
+    /// 떠오른 차의 그림자가 넓어지는 비율.
+    private static let liftShadowScale: Float = 1.18
+
+    /// 집었다·놓았다를 몸으로 보여준다 — 차가 떠오르고 그림자가 같이 넓어진다.
+    ///
+    /// **그림자를 같이 키우지 않으면 차가 뜬 게 아니라 그냥 커진 것처럼 보인다.**
+    /// 높이는 그림자 크기로 읽히지, 화면에서 몇 픽셀 올라갔는지로는 안 읽힌다.
+    static func setGrabbed(_ grabbed: Bool, on root: Entity) {
+        if let chassis = root.findEntity(named: chassisName) {
+            var transform = chassis.transform
+            transform.translation.y = grabbed ? lift : 0
+            chassis.move(to: transform, relativeTo: root, duration: 0.16, timingFunction: .easeOut)
+        }
+
+        if let shadow = root.findEntity(named: ShadowDecal.name) {
+            var transform = shadow.transform
+            let scale: Float = grabbed ? liftShadowScale : 1
+            transform.scale = [scale, 1, scale]
+            shadow.move(to: transform, relativeTo: root, duration: 0.16, timingFunction: .easeOut)
+        }
+    }
+
+    /// 손가락이 이 차를 집었는지 판정하는 도형.
+    ///
+    /// **차체 실루엣이 아니라 칸 크기 그대로다.** 조형에 맞추면 차 사이 틈(`vehicleInset`)과
+    /// 보닛 위가 아무것도 안 잡히는 죽은 구역이 된다 — 눈에는 차가 있는데 손에는 안 잡힌다.
+    ///
+    /// 루트는 회전하지 않으므로(`make` 참고) 여기서 방향에 맞춰 가로·세로를 바꾼다.
+    /// 높이를 실제 차보다 넉넉히 잡는 건 낮은 각도에서 지붕만 보일 때도 집히게 하려는 것이다.
+    private static func pickShape(for vehicle: Vehicle) -> ShapeResource {
+        let along = Float(vehicle.length) * BoardGeometry.cellSize
+        let across = BoardGeometry.cellSize
+        // 제일 높은 차(트럭 화물칸 위에 얹은 패널)보다 넉넉히 위로 올라와야 한다 —
+        // 집으면 차가 `lift`만큼 더 떠오르는 것까지 포함해서 잡는다.
+        let height: Float = 0.065
+
+        let size: SIMD3<Float> = vehicle.orientation == .horizontal
+            ? [along, height, across]
+            : [across, height, along]
+
+        // 루트가 타일 윗면에 있으므로, 상자 바닥이 받침 높이에 오도록 내린다.
+        return ShapeResource.generateBox(size: size)
+            .offsetBy(translation: [0, height / 2 - BoardGeometry.surfaceY, 0])
+    }
+
+    // MARK: - 공통 치수
+
+    /// 바닥에 닿는 높이. 차체는 이만큼 떠 있고 그 아래를 바퀴가 채운다.
+    private static let ride: Float = 0.003
+    private static let wheelRadius: Float = 0.0082
+
+    // MARK: - 승용차
+
+    /// 낮은 차체 + 유리창 띠 + 지붕. 캐빈을 뒤로 밀어 앞쪽에 보닛을 남긴다.
+    private static func buildCar(on root: Entity, length: Float, width: Float, color: DioramaColor) {
+        let bodyHeight: Float = 0.017
+
+        let body = ModelEntity(
+            mesh: .generateBox(width: length, height: bodyHeight, depth: width, cornerRadius: 0.0085),
+            materials: [color.mattePlastic]
+        )
+        body.position.y = ride + bodyHeight / 2
+        root.addChild(body)
+
+        // 캐빈을 뒤(−x)로 밀면 앞이 길어져 보닛이 생긴다. 앞뒤가 같으면 상자로 보인다.
+        addCabin(
+            to: root,
+            baseY: ride + bodyHeight,
+            length: length * 0.45,
+            width: width,
+            offsetX: -length * 0.10,
+            glassHeight: 0.0105,
+            roofHeight: 0.0045,
+            color: color
+        )
+
+        addHeadlights(to: root, atX: length / 2, y: ride + bodyHeight * 0.62, width: width)
+        addWheels(to: root, atX: [-length * 0.29, length * 0.29], width: width)
+    }
+
+    // MARK: - 트럭
+
+    /// 앞쪽 운전석 + 뒤쪽 높은 화물칸, 그리고 둘을 잇는 아래 프레임.
+    ///
+    /// 화물칸은 **차체와 같은 색**이다. 예전엔 밝게 띄웠는데, 트럭에서 제일 큰 덩어리라
+    /// 그걸 흐리면 무슨 색 차인지 알아볼 수 없었다. 대신 윗면 패널만 밝혀 덩어리를 나눈다.
+    private static func buildTruck(on root: Entity, length: Float, width: Float, color: DioramaColor) {
+        // 몸통을 통째로 이만큼 키운다. **화물칸만 키우면 안 된다** — 운전석이 눌린 것처럼 보이고
+        // 캐빈 유리 띠가 얇아져서 위에서 봤을 때 창문이 사라진다.
+        // 바퀴와 차고(`ride`)는 그대로다. 바퀴까지 키우면 차선(칸)을 넘고, 차고는 원래 트럭이 더 높다.
+        let heightScale: Float = 1.2
+
+        // 운전석 : 화물칸 = **1 : 3**. 짧은 코에 긴 짐칸이 트럭의 옆모습이다 —
+        // 1:2쯤으로 두면 운전석이 커서 밴처럼 보인다.
+        // 사이 틈은 길이의 3.5%이고, 남은 96.5%를 1:3으로 가른다.
+        let cabLength = length * 0.241
+        // 둘을 붙이면 한 덩어리로 보이고, 벌리면 따로 노는 상자 두 개가 된다.
+        // 아래 프레임이 이어 주니 이 정도 틈이면 된다.
+        let cargoLength = length * 0.724
+        let cabCenterX = length / 2 - cabLength / 2
+        let cargoCenterX = -length / 2 + cargoLength / 2
+
+        // 아래 프레임이 운전석과 화물칸을 하나로 묶는다. 없으면 상자 두 개가 나란히 선 것처럼 보인다.
+        let frameHeight: Float = 0.007 * heightScale
+        let frame = ModelEntity(
+            mesh: .generateBox(width: length, height: frameHeight, depth: width * 0.9, cornerRadius: 0.003),
+            materials: [color.darkened(0.22).mattePlastic]
+        )
+        frame.position.y = ride + frameHeight / 2
+        root.addChild(frame)
+
+        // 운전석: 승용차와 같은 방식으로 유리창 띠를 두른다.
+        let cabBodyHeight: Float = 0.013 * heightScale
+        let cabBody = ModelEntity(
+            mesh: .generateBox(width: cabLength, height: cabBodyHeight, depth: width, cornerRadius: 0.006),
+            materials: [color.mattePlastic]
+        )
+        cabBody.position = [cabCenterX, ride + frameHeight + cabBodyHeight / 2, 0]
+        root.addChild(cabBody)
+
+        addCabin(
+            to: root,
+            baseY: ride + frameHeight + cabBodyHeight,
+            length: cabLength * 0.86,
+            width: width,
+            offsetX: cabCenterX - cabLength * 0.03,
+            glassHeight: 0.011 * heightScale,
+            roofHeight: 0.0045 * heightScale,
+            color: color
+        )
+
+        // 화물칸: 운전석 지붕보다 조금 높아야 트럭으로 읽힌다.
+        let cargoHeight: Float = 0.033 * heightScale
+        let cargo = ModelEntity(
+            mesh: .generateBox(width: cargoLength, height: cargoHeight, depth: width, cornerRadius: 0.005),
+            materials: [color.mattePlastic]
+        )
+        cargo.position = [cargoCenterX, ride + frameHeight + cargoHeight / 2, 0]
+        root.addChild(cargo)
+
+        // 윗면 패널. 큰 면이 통짜로 남으면 밋밋해서 여기만 밝힌다.
+        let lid = ModelEntity(
+            mesh: .generateBox(
+                width: cargoLength * 0.9,
+                height: 0.004 * heightScale,
+                depth: width * 0.9,
+                cornerRadius: 0.002
+            ),
+            materials: [color.lightened(0.3).mattePlastic]
+        )
+        lid.position = [cargoCenterX, ride + frameHeight + cargoHeight, 0]
+        root.addChild(lid)
+
+        addHeadlights(to: root, atX: length / 2, y: ride + frameHeight + cabBodyHeight * 0.5, width: width)
+        // 앞바퀴 하나, 뒷바퀴 둘 — 트럭 축 배치를 흉내낸다.
+        // 앞바퀴는 짧아진 운전석 한가운데(길이의 0.38쯤) 아래로 당겨 둔다. 예전 자리(0.33)는
+        // 운전석 뒤끝에 걸려서 바퀴가 화물칸 밑에서 튀어나온 것처럼 보인다.
+        addWheels(to: root, atX: [-length * 0.32, -length * 0.06, length * 0.37], width: width)
+    }
+
+    // MARK: - 캐빈 (유리창 띠 + 지붕)
+
+    /// 차체 위에 유리창 띠를 두르고 그 위에 지붕을 얹는다.
+    ///
+    /// **지붕을 유리보다 한참 작게 만드는 게 요점이다.** 카메라가 위에서 내려다보기 때문에
+    /// 지붕 윗면이 화면에서 가장 큰 면이 된다 — 지붕이 크면 유리가 옆구리에 두른 갈색 테두리로만
+    /// 보이고 차는 색칠한 상자가 된다. 지붕을 줄여야 위에서 봤을 때 창문이 사방으로 둘러 보인다.
+    ///
+    /// 유리는 차체보다 좁다. 실제 차도 유리 부분이 차체 폭 안으로 들어가 있다.
+    private static func addCabin(
+        to root: Entity,
+        baseY: Float,
+        length: Float,
+        width: Float,
+        offsetX: Float,
+        glassHeight: Float,
+        roofHeight: Float,
+        color: DioramaColor
+    ) {
+        let glass = ModelEntity(
+            mesh: .generateBox(
+                width: length,
+                height: glassHeight,
+                depth: width * 0.82,
+                cornerRadius: 0.003
+            ),
+            materials: [Diorama.glass.glossyPlastic]
+        )
+        glass.position = [offsetX, baseY + glassHeight / 2, 0]
+        root.addChild(glass)
+
+        // 지붕은 캐빈을 거의 덮는다. 유리는 가장자리에 얇은 테두리로만 남아야 한다 —
+        // 지붕을 작게 하면 유리 윗면이 넓은 검은 고원이 되어 차 위에 판을 얹은 것처럼 보인다.
+        // 모서리 반지름은 높이의 절반을 넘을 수 없어서 여기서 거의 반원이 된다 — 그게 노린 것이다.
+        let roof = ModelEntity(
+            mesh: .generateBox(
+                width: length * 0.86,
+                height: roofHeight,
+                depth: width * 0.72,
+                cornerRadius: roofHeight * 0.48
+            ),
+            materials: [color.mattePlastic]
+        )
+        roof.position = [offsetX, baseY + glassHeight + roofHeight / 2, 0]
+        root.addChild(roof)
+    }
+
+    // MARK: - 헤드라이트
+
+    /// 앞 끝에 박힌 작은 흰 두 점. 이것만으로 앞뒤가 정해진다.
+    /// 무대가 흰색이어도 헤드라이트는 차체(원색) 위에 박히므로 그대로 읽힌다.
+    ///
+    /// 앞면과 딱 맞추면 화면에서 1픽셀이라 안 보인다 — 살짝 튀어나오게 둬야 읽힌다.
+    /// 칸 사이에 틈(`vehicleInset`)이 있어서 이만큼은 삐져나와도 옆 칸을 안 넘는다.
+    private static func addHeadlights(to root: Entity, atX x: Float, y: Float, width: Float) {
+        for z in [-width * 0.29, width * 0.29] {
+            let lamp = ModelEntity(
+                mesh: .generateBox(width: 0.004, height: 0.006, depth: 0.009, cornerRadius: 0.002),
+                materials: [Diorama.paper.glossyPlastic]
+            )
+            lamp.position = [x + 0.0005, y, z]
+            root.addChild(lamp)
+        }
+    }
+
+    // MARK: - 바퀴
+
+    /// 타이어 + 밝은 휠캡. 통짜 검은 원기둥은 멀리서 점으로만 보인다.
+    private static func addWheels(to root: Entity, atX positions: [Float], width: Float) {
+        let tire = Diorama.ink.mattePlastic
+        let cap = Diorama.paper.darkened(0.12).mattePlastic
+
+        for x in positions {
+            for side in [Float(-1), 1] {
+                let hub = Entity()
+                // 실린더는 기본이 세로라 눕혀야 바퀴가 된다. 차 길이가 x축이니 축은 z축으로 눕힌다.
+                hub.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+                hub.position = [x, wheelRadius, side * (width / 2 - 0.001)]
+
+                let rubber = ModelEntity(
+                    mesh: .generateCylinder(height: 0.005, radius: wheelRadius),
+                    materials: [tire]
+                )
+                hub.addChild(rubber)
+
+                let wheelCap = ModelEntity(
+                    mesh: .generateCylinder(height: 0.007, radius: wheelRadius * 0.45),
+                    materials: [cap]
+                )
+                hub.addChild(wheelCap)
+
+                root.addChild(hub)
+            }
+        }
+    }
+}
