@@ -116,7 +116,8 @@ enum Diorama {
     static let keyLight  = DioramaColor(0xFFFAF2)
     static let fillLight = DioramaColor(0xD6E2F0)
 
-    /// 차 색. tomato가 빨간 차(목표) 전용이고 나머지는 방해 차량용.
+    /// 차 색. tomato는 목표차의 기본색이다(`LevelPalette.targetColors`로 레벨마다 바꿀 수 있다) —
+    /// 그 레벨에서 목표차가 다른 색을 쓰기로 했을 때만 방해차 색으로 써도 된다.
     static let tomato  = DioramaColor(0xE8604C)
     static let mustard = DioramaColor(0xF2B134)
     static let teal    = DioramaColor(0x5AA9A4)
@@ -135,7 +136,7 @@ enum Diorama {
     /// **등급 전용 색 둘.** 정식 카드의 초록·주황·파랑·빨강을 따라가는데,
     /// 초록과 파랑은 차 색(`leaf`·`blue`)에 이미 있고 주황과 빨강은 없어서 여기서 만든다.
     ///
-    /// 차 색으로 쓰지 마라. `cherry`는 목표차의 `tomato`와 붙어 있어서 보드에 올리면
+    /// 차 색으로 쓰지 마라. `cherry`는 목표차의 기본색 `tomato`와 붙어 있어서 보드에 올리면
     /// "빼내야 하는 차"가 둘로 보이고, `tangerine`은 `clay`(방해 차)와 겹친다.
     /// 등급 색은 띠 하나에만 얹히므로 서로 멀리 떨어져 있기만 하면 된다.
     static let tangerine = DioramaColor(0xE8792B)

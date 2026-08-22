@@ -37,5 +37,15 @@ public enum LevelCatalog {
         ....D.
         ....E.
         ....E.
+
+        # 2
+        난이도: 입문
+
+        ....B.
+        ....B.
+        ..XXB.
+        ......
+        ..CDDD
+        ..C...
         """
 }
