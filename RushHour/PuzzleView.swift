@@ -122,6 +122,8 @@ struct PuzzleView: View {
 #Preview {
     ZStack {
         DioramaBackdrop()
-        PuzzleView(model: PuzzleModel(level: LevelCatalog.all[0]), close: {})
+        if let level = LevelCatalog.all.first {
+            PuzzleView(model: PuzzleModel(level: level), close: {})
+        }
     }
 }

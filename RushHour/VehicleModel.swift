@@ -12,13 +12,19 @@ import RushHourCore
 /// 실루엣이 하나로 읽히게 하는 게 조형의 전부다:
 /// 차체 → 유리창 띠 → 지붕을 층으로 쌓고, 유리만 광택을 줘서 층 사이를 갈라 놓는다.
 /// 지붕을 흰 덩어리로 얹으면 차 위에 다른 물건이 올라앉은 것처럼 보인다.
+/// 차체 실루엣 종류. 색과 마찬가지로 판마다 손으로 지정한다(`LevelPalette.kind(of:in:)`).
+enum VehicleKind {
+    case car, truck, bus
+}
+
 @MainActor
 enum VehicleModel {
 
     /// 차 한 대. 보드 위 제 위치에 놓인 채로 나온다.
     ///
     /// 반환된 엔티티의 `name`에 차 id를 박아둔다 — 5단계에서 탭한 엔티티가 어느 차인지 되찾아야 한다.
-    static func make(_ vehicle: Vehicle) -> Entity {
+    /// `levelName`은 색만 고르는 데 쓴다 — 같은 구성이라도 판마다 방해차 색이 다를 수 있어서다.
+    static func make(_ vehicle: Vehicle, levelName: String) -> Entity {
         // 루트는 **회전하지 않는다.** 그림자를 빛 반대쪽으로 미는 오프셋이 월드 기준이라,
         // 루트가 돌아가면 세로 차의 그림자만 엉뚱한 쪽으로 밀린다.
         // 회전은 차체(chassis)와 그림자가 각자 진다.
@@ -30,14 +36,18 @@ enum VehicleModel {
         chassis.name = chassisName
         chassis.orientation = BoardGeometry.rotation(for: vehicle.orientation)
 
-        let color = color(of: vehicle)
+        let color = color(of: vehicle, levelName: levelName)
         let (length, width) = BoardGeometry.footprint(of: vehicle)
 
-        // 2칸은 승용차, 3칸 이상은 트럭. 실루엣이 달라야 길이를 눈으로 세지 않는다.
-        if vehicle.length <= 2 {
+        // 실루엣이 달라야 길이를 눈으로 세지 않는다. 2칸은 항상 승용차, 3칸은 트럭 아니면 버스
+        // (`LevelPalette.kind(of:in:)`가 판마다 정한다).
+        switch LevelPalette.kind(of: vehicle, in: levelName) {
+        case .car:
             buildCar(on: chassis, length: length, width: width, color: color)
-        } else {
+        case .truck:
             buildTruck(on: chassis, length: length, width: width, color: color)
+        case .bus:
+            buildBus(on: chassis, length: length, width: width, color: color)
         }
 
         root.addChild(ShadowDecal.make(for: vehicle))
@@ -59,8 +69,9 @@ enum VehicleModel {
     }
 
     /// 차 색. 조형과 "갈 수 있는 칸" 표시가 같은 색을 써야 둘이 한 차로 읽힌다.
-    static func color(of vehicle: Vehicle) -> DioramaColor {
-        vehicle.isTarget ? Diorama.tomato : Diorama.bodyColor(forVehicleID: vehicle.id)
+    /// 실제 배정은 `LevelPalette`가 한다 — 판마다 손으로 지정한 색이 있으면 그걸 쓴다.
+    static func color(of vehicle: Vehicle, levelName: String) -> DioramaColor {
+        LevelPalette.color(of: vehicle, in: levelName)
     }
 
     // MARK: - 집기
@@ -228,6 +239,69 @@ enum VehicleModel {
         // 앞바퀴는 짧아진 운전석 한가운데(길이의 0.38쯤) 아래로 당겨 둔다. 예전 자리(0.33)는
         // 운전석 뒤끝에 걸려서 바퀴가 화물칸 밑에서 튀어나온 것처럼 보인다.
         addWheels(to: root, atX: [-length * 0.32, -length * 0.06, length * 0.37], width: width)
+    }
+
+    // MARK: - 버스
+
+    /// 트럭과 반대로 **단이 없는 통짜 몸통**이다. 운전석·화물칸으로 층이 갈리는 트럭과 달리
+    /// 버스는 앞부터 뒤까지 같은 높이라, 유리창 띠도 한 군데(앞) 대신 거의 전체 길이를
+    /// 두른다 — 위에서 보면 차 전체를 감싸는 가늘고 긴 창 띠 하나로 트럭과 갈린다.
+    ///
+    /// **뒷면을 따로 세우지 않는다.** 처음엔 대부분을 둥근 조각으로 만들고 맨 뒤에만 각진
+    /// 조각을 얹어 수직으로 세웠는데(플린스 출구를 파는 것과 같은 요령), 둥근 조각과 각진
+    /// 조각이 만나는 자리에 인공적인 이음매가 생겼다 — 매끈하다가 갑자기 뚝 잘린 자리가
+    /// 눈에 띄었다. 대신 몸통 전체를 **모서리만 작게 둥글린 상자 하나**로 만든다 —
+    /// 트럭 화물칸(`cornerRadius: 0.005`)과 같은 정도로만 둥글이면, 승용차만큼 부드럽게
+    /// 깎이지도 않고(리무진처럼 안 보인다) 완전히 각지지도 않는다(이음매가 없다).
+    private static func buildBus(on root: Entity, length: Float, width: Float, color: DioramaColor) {
+        // 트럭 화물칸(0.033 * 1.2 ≈ 0.04)에 가깝게 높였다 — 낮으면 리무진처럼 길고 납작해 보인다.
+        let bodyHeight: Float = 0.034
+
+        let body = ModelEntity(
+            mesh: .generateBox(width: length, height: bodyHeight, depth: width, cornerRadius: 0.005),
+            materials: [color.mattePlastic]
+        )
+        body.position.y = ride + bodyHeight / 2
+        root.addChild(body)
+
+        // 유리·지붕은 승용차의 짧은 캐빈(`addCabin`, 45%·가운데)처럼 앞뒤로 고르게 줄이지
+        // 않는다 — 그러면 몸통·유리·지붕 세 층의 뒷면이 층마다 한 걸음씩 물러나 계단으로
+        // 보인다. 세 층 다 **뒷면을 몸통 뒷면에 맞추고 앞쪽에서만 줄인다** — 층이 좁아지는
+        // 자리가 전부 앞(범퍼 쪽)으로 몰려서, 뒤에서 보면 세 층이 한 줄로 딱 떨어진다.
+        //
+        // **앞쪽으로 몰아준 만큼 길이도 늘려야 한다.** 원래(가운데 정렬) 비율 그대로 두고
+        // 위치만 옮기면, 앞뒤로 나뉘어 있던 계단 폭이 전부 앞으로 합쳐져 두 배로 길어진다.
+        // 원래(승용차 캐빈과 같은 비율: 몸통의 88%, 지붕은 그 캐빈의 86%) 설계가 앞뒤로
+        // 나눠 가졌던 여유 중 **앞쪽 몫만** 그대로 물려받는다.
+        let glassHeight: Float = 0.013
+        let roofHeight: Float = 0.006
+
+        let oldCabinLength = length * 0.88 // 예전(가운데 정렬) 캐빈 길이 — 계단 폭을 셈하는 기준
+        let oldRoofLength = oldCabinLength * 0.86 // 예전 지붕 길이 — 위와 같은 이유
+
+        let glassFrontInset = (length - oldCabinLength) / 2
+        let glassLength = length - glassFrontInset
+        let glassOffsetX = -length / 2 + glassLength / 2
+        let glass = ModelEntity(
+            mesh: .generateBox(width: glassLength, height: glassHeight, depth: width * 0.82, cornerRadius: 0.003),
+            materials: [Diorama.glass.glossyPlastic]
+        )
+        glass.position = [glassOffsetX, ride + bodyHeight + glassHeight / 2, 0]
+        root.addChild(glass)
+
+        let roofFrontInset = glassFrontInset + (oldCabinLength - oldRoofLength) / 2
+        let roofLength = length - roofFrontInset
+        let roofOffsetX = -length / 2 + roofLength / 2
+        let roof = ModelEntity(
+            mesh: .generateBox(width: roofLength, height: roofHeight, depth: width * 0.72, cornerRadius: roofHeight * 0.48),
+            materials: [color.mattePlastic]
+        )
+        roof.position = [roofOffsetX, ride + bodyHeight + glassHeight + roofHeight / 2, 0]
+        root.addChild(roof)
+
+        addHeadlights(to: root, atX: length / 2, y: ride + bodyHeight * 0.6, width: width)
+        // 버스는 트럭과 달리 축 배치가 대칭이다 — 앞뒤로 치우친 트럭 축과 대비된다.
+        addWheels(to: root, atX: [-length * 0.32, length * 0.32], width: width)
     }
 
     // MARK: - 캐빈 (유리창 띠 + 지붕)

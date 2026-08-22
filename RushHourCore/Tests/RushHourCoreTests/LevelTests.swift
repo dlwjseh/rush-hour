@@ -260,7 +260,7 @@ struct LevelCatalogTests {
 
     @Test("모두 읽힌다")
     func 읽힌다() {
-        #expect(LevelCatalog.all.count == 12)
+        #expect(LevelCatalog.all.count == 1)
     }
 
     @Test("이름이 겹치지 않는다")
@@ -316,7 +316,7 @@ struct LevelCatalogTests {
 
     @Test("이름으로 찾는다")
     func 이름으로_찾기() {
-        #expect(LevelCatalog.level(named: "첫 걸음")?.name == "첫 걸음")
+        #expect(LevelCatalog.level(named: "1")?.name == "1")
         #expect(LevelCatalog.level(named: "없는 판") == nil)
     }
 }

@@ -3,16 +3,18 @@ import RushHourCore
 
 /// 판 하나를 위에서 내려다본 작은 그림. 카드에서 "아, 그 판" 하고 알아보게 하는 게 하는 일이다.
 ///
-/// 3D 씬과 같은 규칙을 따른다 — 나무 받침, 검은 바닥, 차 색은 `Diorama.bodyColor(forVehicleID:)`,
+/// 3D 씬과 같은 규칙을 따른다 — 나무 받침, 검은 바닥, 차 색은 `LevelPalette`(3D와 같은 표),
 /// 그리고 **출구는 받침 테두리를 그 줄만큼 도려낸 자리다.** 3D에서 얹는 방식이 전부 실패했던
 /// 것과 같은 이유로, 여기서도 화살표나 색칠한 활주로를 올리지 않는다.
 ///
-/// 여기는 규칙을 모른다 — 받은 `Board`를 그리기만 한다.
+/// `Board`가 아니라 `Level`을 받는다 — 이름이 있어야 `LevelPalette`에서 이 판의 색을 찾는다.
 struct BoardThumbnail: View {
-    let board: Board
+    let level: Level
 
     /// 목표차를 오른쪽으로 몇 칸 밀어 둘지. 타이틀 화면에서 차가 빠져나가는 데 쓴다.
     var targetOffset: Double = 0
+
+    private var board: Board { level.board }
 
     /// 차를 감춘다. 아직 안 열린 판은 빈 받침만 보여준다 — 판을 미리 풀어 보게 두지 않으려는 것이다.
     var showsVehicles: Bool = true
@@ -110,9 +112,7 @@ struct BoardThumbnail: View {
         let x: Double = rim + cell * (Double(vehicle.col) + shift) + inset
         let y: Double = rim + cell * Double(vehicle.row) + inset
 
-        let color: DioramaColor = vehicle.isTarget
-            ? Diorama.tomato
-            : Diorama.bodyColor(forVehicleID: vehicle.id)
+        let color = LevelPalette.color(of: vehicle, in: level.name)
         // 위에서 내려다본 무광 플라스틱. 단색으로 칠하면 스티커처럼 납작해진다.
         let paint = LinearGradient(
             colors: [color.lightened(0.16).swiftUI, color.darkened(0.05).swiftUI],
@@ -138,9 +138,9 @@ struct BoardThumbnail: View {
     ZStack {
         DioramaBackdrop()
         HStack(spacing: 20) {
-            BoardThumbnail(board: LevelCatalog.all[0].board)
-            BoardThumbnail(board: LevelCatalog.all[11].board)
-            BoardThumbnail(board: LevelCatalog.all[7].board, showsVehicles: false)
+            ForEach(LevelCatalog.all.prefix(3)) { level in
+                BoardThumbnail(level: level)
+            }
         }
         .padding(30)
     }

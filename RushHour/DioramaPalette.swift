@@ -125,6 +125,9 @@ enum Diorama {
     static let leaf    = DioramaColor(0x7FB069)
     static let blue    = DioramaColor(0x4A6FA5)
     static let clay    = DioramaColor(0xD98555)
+    /// 하얀 차. 판 자체가 검은 타일(`asphalt`)이라 그 위에서는 또렷하지만, 무대 배경(`paper`·`canvas`)과는
+    /// 헷갈리지 않게 살짝 눌러 둔다 — 순백(0xFFFFFF)을 그대로 쓰면 카드 배경과 차 색이 같은 값이 된다.
+    static let ivory   = DioramaColor(0xE4E0D8)
 
     /// 유리창. 타이어(ink)보다 살짝 밝게 둬야 뚫린 구멍이 아니라 유리로 보인다.
     static let glass = ink.lightened(0.16)

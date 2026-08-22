@@ -25,125 +25,17 @@ public enum LevelCatalog {
     /// `#`로 시작하는 줄이 이름, 그다음이 등급, 그리고 6줄짜리 격자다.
     /// 같은 글자가 이어지면 차 한 대이고 `X`가 목표차, `.`이 빈 칸이다.
     /// **출구 줄은 안 적는다** — `X`가 놓인 줄이 곧 출구라 몇 판은 아래쪽으로 뚫려 있다.
+    ///
+    /// 이름을 안 짓기로 했다 — 번호만 매긴다(`make-level` 스킬, `.claude/skills/make-level/`).
     public static let source = """
-        # 첫 걸음
+        # 1
         난이도: 입문
 
-        ......
-        ......
-        XX.A..
-        ...A..
-        ......
-        ......
-
-        # 두 겹
-        난이도: 입문
-
-        A....E
-        A.B..E
-        XXB..E
-        ...C..
-        ...C..
-        DDD...
-
-        # 옆으로 비켜
-        난이도: 입문
-
-        AA..BB
-        ..C.D.
-        XXC.D.
-        ..C.D.
-        ..FF..
-        ...GG.
-
-        # 아래층 정리
-        난이도: 입문
-
-        AAB.CC
-        D.B.E.
-        DXX.EF
-        DG.HEF
-        .G.HJJ
-        ..KKLL
-
-        # 정식 카드 1번
-        난이도: 입문
-
-        AA...O
-        P..Q.O
-        PXXQ.O
-        P..Q..
-        B...CC
-        B.RRR.
-
-        # 도미노
-        난이도: 입문
-
-        ..AAD.
-        ..B.D.
-        XXBCDE
-        FF.C.E
-        .G.H.E
-        .G.HII
-
-        # 앞차부터
-        난이도: 보통
-
-        VAAAE.
-        V..CE.
-        XX.CEF
-        GGO..F
-        ..OH.F
-        .MMHII
-
-        # 아래로 돌아
-        난이도: 보통
-
-        ..NHII
-        ..NH.F
-        GGG..F
-        XX.CEF
-        V..CE.
-        V.AAE.
-
-        # 자리 바꾸기
-        난이도: 보통
-
-        V.AAE.
-        VOOCE.
-        XX.CEF
-        GGG..F
-        ..NH.F
-        ..NHII
-
-        # 반대편
-        난이도: 보통
-
-        ..NHII
-        ..NH.F
-        GGG..F
-        XX.CEF
-        V..CE.
-        VAAAE.
-
-        # 퇴근길
-        난이도: 어려움
-
-        VAAAE.
-        V..CE.
-        XX.CEF
-        GGG..F
-        M.NH.F
-        M.NHII
-
-        # 꽉 막힌 사거리
-        난이도: 어려움
-
-        ..NHII
-        ..NH.F
-        GGG..F
-        XX.CEF
-        VOOCE.
-        VAAAE.
+        ..A...
+        ..ABBB
+        ..XXD.
+        ....D.
+        ....E.
+        ....E.
         """
 }

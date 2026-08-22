@@ -49,13 +49,14 @@ struct TitleView: View {
     }
 
     /// 제일 쉬운 판을 쓴다. 차가 둘뿐이라 작게 줄여도 빨간 차가 나가는 게 그대로 읽힌다.
+    /// 판이 하나도 없으면(`make-level` 스킬로 첫 판을 넣기 전) 그냥 비워 둔다.
+    @ViewBuilder
     private var board: some View {
-        BoardThumbnail(
-            board: LevelCatalog.all[0].board,
-            targetOffset: escaped ? 4.4 : 0
-        )
-        .frame(width: 180, height: 180)
-        .opacity(appeared ? 1 : 0)
+        if let level = LevelCatalog.all.first {
+            BoardThumbnail(level: level, targetOffset: escaped ? 4.4 : 0)
+                .frame(width: 180, height: 180)
+                .opacity(appeared ? 1 : 0)
+        }
     }
 
     private func run() async {

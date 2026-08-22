@@ -123,7 +123,7 @@ struct BoardScene: View {
         MoveHighlight.show(
             for: vehicle,
             range: range,
-            color: VehicleModel.color(of: vehicle),
+            color: VehicleModel.color(of: vehicle, levelName: model.level.name),
             in: highlights
         )
 
@@ -255,7 +255,7 @@ struct BoardScene: View {
     private func buildWorld(_ board: Board) {
         world.addChild(BoardStage.make(exitRow: board.exitRow))
         for vehicle in board.vehicles {
-            world.addChild(VehicleModel.make(vehicle))
+            world.addChild(VehicleModel.make(vehicle, levelName: model.level.name))
         }
         world.addChild(highlights)
     }
@@ -319,5 +319,7 @@ struct BoardScene: View {
 }
 
 #Preview {
-    BoardScene(model: PuzzleModel(level: LevelCatalog.all[0]))
+    if let level = LevelCatalog.all.first {
+        BoardScene(model: PuzzleModel(level: level))
+    }
 }

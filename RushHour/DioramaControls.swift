@@ -97,17 +97,22 @@ struct DifficultyTag: View {
 
     var body: some View {
         Text(difficulty.label)
-            // 띠 위에서는 크게 쓴다. 알약일 때는 판 이름 옆에 붙는 곁말이라 작아야 하지만,
-            // 띠에서는 그 줄에 혼자 있는 유일한 글자라 작으면 넓은 색면에 파묻힌다.
-            .font(.system(size: onTint ? 15 : 11, weight: .bold, design: .rounded))
-            // 띠 위에서는 자간도 더 벌린다. 두 글자짜리 이름이 띠 한가운데 혼자 놓이므로
+            // 띠 위에서도 알약을 두르면서부터는 알약 자체가 무게를 지니므로 글자는 그렇게
+            // 크지 않아도 된다.
+            .font(.system(size: onTint ? 12 : 11, weight: .bold, design: .rounded))
+            // 띠 위에서는 자간도 더 벌린다. 두 글자짜리 이름이 혼자 놓이므로
             // 붙여 쓰면 얼룩처럼 보이고, 벌려야 새겨 넣은 이름표로 읽힌다.
             .kerning(onTint ? 3 : 0.5)
             .foregroundStyle(Diorama.paper.swiftUI)
-            .padding(.horizontal, onTint ? 0 : 10)
-            .padding(.vertical, 4)
+            .padding(.horizontal, onTint ? 12 : 10)
+            .padding(.vertical, onTint ? 6 : 4)
             .background {
-                if !onTint {
+                if onTint {
+                    // 바탕이 이미 등급 색이라 같은 색을 다시 칠하지 않는다 — 옅게 비치는
+                    // 흰 알약으로 "이 글자는 곁가지가 아니라 표시다"만 얹는다.
+                    Capsule(style: .continuous)
+                        .fill(Diorama.paper.swiftUI.opacity(0.2))
+                } else {
                     Capsule(style: .continuous)
                         .fill(difficulty.tint.swiftUI)
                 }

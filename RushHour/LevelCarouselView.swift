@@ -18,8 +18,12 @@ struct LevelCarouselView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            carousel
-            pager
+            if store.levels.isEmpty {
+                emptyState
+            } else {
+                carousel
+                pager
+            }
         }
         .padding(.horizontal, 24)
         .padding(.top, 20)
@@ -67,6 +71,14 @@ struct LevelCarouselView: View {
         .padding(.bottom, 14)
     }
 
+    /// 판이 하나도 없을 때. `make-level` 스킬로 첫 판을 넣기 전까지만 보인다.
+    private var emptyState: some View {
+        Text("아직 만든 판이 없다")
+            .font(.system(size: 15, weight: .semibold, design: .rounded))
+            .foregroundStyle(Diorama.ink.swiftUI.opacity(0.45))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
     // MARK: - 카드
 
     /// 카드 줄과 시작 버튼은 **한 덩어리다.** 버튼이 카드 바로 밑에 붙어 있어야 카드에 딸린
@@ -83,8 +95,8 @@ struct LevelCarouselView: View {
             VStack(spacing: 16) {
                 ScrollView(.horizontal) {
                     HStack(spacing: 16) {
-                        ForEach(Array(store.levels.enumerated()), id: \.element.id) { index, level in
-                            card(index: index, level: level)
+                        ForEach(store.levels, id: \.id) { level in
+                            card(level: level)
                                 .frame(width: width)
                                 .id(level.id)
                         }
@@ -109,30 +121,30 @@ struct LevelCarouselView: View {
     }
 
     /// **흰 카드에 등급 색 띠 한 줄.** 정식 러시아워 카드가 그렇게 생겼다 —
-    /// 카드는 판을 담는 흰 종이고, 색은 맨 아래 띠에만 있다.
+    /// 카드는 판을 담는 흰 종이고, 색은 맨 위 띠에만 있다.
     ///
     /// 카드를 통째로 등급 색으로 칠해 본 적이 있는데, 그러면 카드 안에서 제일 큰 면이 색이라
     /// **판 그림이 그 위에 놓인 부속처럼 보인다.** 띠로 물러나면 카드에서 가장 센 것이 다시
-    /// 판 그림이 되고, 등급은 넘길 때 아래에서 색만 바뀌며 따라온다.
-    private func card(index: Int, level: Level) -> some View {
+    /// 판 그림이 되고, 등급은 넘길 때 위에서 색만 바뀌며 따라온다.
+    ///
+    /// 띠가 맨 위인 건 판 이름이 곧 번호라 카드 번호를 따로 안 적어도 되기 때문이다 — 이름
+    /// 하나만 띠 색 위로 올려서 등급과 한 줄에 묶고, 흰 바탕은 판 그림 하나만 남긴다.
+    private func card(level: Level) -> some View {
         let cleared = store.isCleared(level)
 
         return Button {
             store.open(level)
         } label: {
             VStack(spacing: 0) {
-                // 판 그림 위아래로 넉넉히 비운다. 카드에서 유일하게 눈이 머무는 곳이라
-                // 사방이 트여 있어야 "액자에 걸린 판"으로 보인다 — 제목이나 띠에 붙으면
-                // 그림이 아니라 목록 한 줄처럼 읽힌다.
-                VStack(spacing: 24) {
-                    cardTitle(index: index, level: level, cleared: cleared)
-                    BoardThumbnail(board: level.board)
-                }
-                .padding(.horizontal, 18)
-                .padding(.top, 18)
-                .padding(.bottom, 26)
+                cardBand(level: level, cleared: cleared)
 
-                difficultyBand(level.difficulty)
+                // 판 그림 위아래로 넉넉히 비운다. 카드에서 유일하게 눈이 머무는 곳이라
+                // 사방이 트여 있어야 "액자에 걸린 판"으로 보인다 — 띠에 붙으면
+                // 그림이 아니라 목록 한 줄처럼 읽힌다.
+                BoardThumbnail(level: level)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 24)
+                    .padding(.bottom, 26)
             }
             .frame(maxWidth: .infinity)
             .background(Diorama.paper.swiftUI)
@@ -148,41 +160,43 @@ struct LevelCarouselView: View {
         .buttonStyle(CardPressStyle())
     }
 
-    private func cardTitle(index: Int, level: Level, cleared: Bool) -> some View {
+    /// 카드 맨 위 등급 띠. 왼쪽에 이름·깬 표시, 오른쪽에 등급 — 하나가 색 바탕이라
+    /// 나머지는 전부 흰 글자다(`onTint`와 같은 규칙). 카드 폭을 꽉 채워야 "카드에 붙은
+    /// 이름표"로 읽힌다 — 여백을 두면 그냥 색칠한 상자가 하나 더 놓인 것처럼 보인다.
+    ///
+    /// **띠는 카드에서 색을 맡은 유일한 면이라 두께가 곧 목소리 크기다.** 얇게 두면
+    /// 흰 카드 위에 깔린 밑줄로 보이고, 이만큼 두꺼워야 카드를 넘길 때 색이 먼저 눈에 든다.
+    private func cardBand(level: Level, cleared: Bool) -> some View {
         HStack(spacing: 10) {
-            // 번호와 도장만 등급 색이다. 띠와 같은 색이라 카드 위아래가 한 짝으로 묶인다 —
-            // 이름까지 물들이면 열두 판이 이름이 아니라 색으로 기억된다.
-            Text(String(format: "%02d", index + 1))
-                .font(.system(size: 14, weight: .black, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(level.difficulty.tint.swiftUI)
+            HStack(spacing: 6) {
+                // 판 이름이 숫자 하나뿐이라 곁에 아무것도 없으면 왜 숫자만 덜렁 있는지
+                // 안 읽힌다. "LEVEL."이 그 숫자가 뭘 세는 숫자인지 말해 준다.
+                Text("LEVEL.")
+                    .font(.system(size: 19, weight: .black, design: .rounded))
+                    .foregroundStyle(Diorama.paper.swiftUI.opacity(0.65))
 
-            Text(level.name)
-                .font(.system(size: 19, weight: .black, design: .rounded))
-                .foregroundStyle(Diorama.ink.swiftUI)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-
-            Spacer(minLength: 4)
+                Text(level.name)
+                    .font(.system(size: 19, weight: .black, design: .rounded))
+                    .foregroundStyle(Diorama.paper.swiftUI)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
 
             if cleared {
                 Image(systemName: "checkmark.seal.fill")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(level.difficulty.tint.swiftUI)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Diorama.paper.swiftUI)
             }
-        }
-    }
 
-    /// 카드 맨 아래 등급 띠. 카드 폭을 꽉 채워야 "카드에 붙은 이름표"로 읽힌다 —
-    /// 여백을 두면 그냥 색칠한 상자가 하나 더 놓인 것처럼 보인다.
-    ///
-    /// **띠는 카드에서 색을 맡은 유일한 면이라 두께가 곧 목소리 크기다.** 얇게 두면
-    /// 흰 카드 밑에 깔린 밑줄로 보이고, 이만큼 두꺼워야 카드를 넘길 때 색이 먼저 눈에 든다.
-    private func difficultyBand(_ difficulty: Solver.Difficulty) -> some View {
-        DifficultyTag(difficulty: difficulty, onTint: true)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(difficulty.tint.swiftUI)
+            Spacer(minLength: 4)
+
+            DifficultyTag(difficulty: level.difficulty, onTint: true)
+        }
+        .padding(.leading, 25)
+        .padding(.trailing, 22)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity)
+        .background(level.difficulty.tint.swiftUI)
     }
 
     // MARK: - 시작
