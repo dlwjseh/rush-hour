@@ -7,6 +7,7 @@ import RushHourCore
 /// 안 오고, 판에서 나가면 언제나 목록이다. 갈래가 셋뿐이라 상태 하나로 가르는 게 더 정직하다.
 struct RootView: View {
     @State private var store = LevelStore()
+    @State private var viewport = ViewportSettings()
     @State private var showsTitle = true
 
     var body: some View {
@@ -17,7 +18,7 @@ struct RootView: View {
                 TitleView { dismissTitle() }
                     .transition(.opacity)
             } else if let model = store.current {
-                PuzzleView(model: model) { store.closeLevel() }
+                PuzzleView(model: model, viewport: viewport) { store.closeLevel() }
                     // **판마다 씬을 새로 짓는다.** `RealityView`의 `make`는 한 번만 도는데,
                     // 판이 바뀌면 차 구성 자체가 달라져서 갱신으로는 못 따라간다.
                     // 이름을 id로 걸어 두면 다른 판으로 갈 때 씬이 통째로 다시 만들어진다.

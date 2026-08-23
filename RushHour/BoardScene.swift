@@ -11,12 +11,16 @@ import RushHourCore
 /// 차 위에서 시작하면 차가, 빈 곳에서 시작하면 시점이 움직인다.
 struct BoardScene: View {
     let model: PuzzleModel
+    /// 화면고정 체크와 마지막 각도. 판을 나갈 때 지금 각도를 여기 저장하고,
+    /// 새로 들어올 때는 여기서 읽어 이어 본다 — 화면고정과는 별개의 값이다.
+    let viewport: ViewportSettings
 
     /// 카메라의 수평 각도(라디안). 보드를 기준으로 몇 시 방향에서 보는지.
-    @State private var azimuth: Float = 0.55
+    /// **처음 값은 `viewport`가 정한다** — 저장된 각도가 있으면 그걸로, 없으면 기본값으로 켜진다.
+    @State private var azimuth: Float
     /// 올려다본 높이 각도. 0이면 눈높이, π/2면 정수리.
     /// 조금 높게 잡아야 세로로 긴 화면에서 보드가 화면을 더 채운다.
-    @State private var elevation: Float = 0.88
+    @State private var elevation: Float
     /// 드래그를 시작할 때의 각도. 손가락 이동량을 여기에 더한다.
     @State private var anchorAngles: SIMD2<Float>?
 
@@ -28,6 +32,13 @@ struct BoardScene: View {
     @State private var world = Entity()
     /// 갈 수 있는 칸 표시. 차를 집을 때만 채워진다.
     @State private var highlights = Entity()
+
+    init(model: PuzzleModel, viewport: ViewportSettings) {
+        self.model = model
+        self.viewport = viewport
+        _azimuth = State(initialValue: viewport.azimuth)
+        _elevation = State(initialValue: viewport.elevation)
+    }
 
     var body: some View {
         // `body`에서 보드를 읽어야 관찰이 걸린다. `update` 안에서만 읽으면
@@ -57,6 +68,9 @@ struct BoardScene: View {
             .gesture(push.exclusively(before: orbit))
             // 두 번 두드리면 처음 각도로. 돌리다 방향을 잃었을 때 돌아올 곳이 있어야 한다.
             .onTapGesture(count: 2) { resetView() }
+            // 판을 나가는 순간(목록으로, 다른 판으로) 지금 각도를 적어 둔다.
+            // 화면고정과는 별개의 저장이다 — 이건 잠금 여부와 무관하게 항상 켜져 있다.
+            .onDisappear { viewport.saveAngle(azimuth: azimuth, elevation: elevation) }
         }
     }
 
@@ -205,9 +219,14 @@ struct BoardScene: View {
     // MARK: - 카메라
 
     /// 빈 곳에서 시작한 드래그. 시점을 돌린다.
+    ///
+    /// **화면고정이 켜져 있으면 아무 일도 안 한다** — 제스처 자체는 여전히 성립하지만
+    /// (그래야 `push`가 없는 자리에서 손가락을 계속 받아 준다) 각도를 바꾸지 않는다.
     private var orbit: some Gesture {
         DragGesture()
             .onChanged { value in
+                guard !viewport.locked else { return }
+
                 let anchor = anchorAngles ?? SIMD2(azimuth, elevation)
                 if anchorAngles == nil { anchorAngles = anchor }
 
@@ -215,7 +234,12 @@ struct BoardScene: View {
                 // 바닥 아래로 파고들거나 정수리를 넘어가지 않게 막는다.
                 elevation = min(max(anchor.y + Float(value.translation.height) * 0.008, 0.18), 1.45)
             }
-            .onEnded { _ in anchorAngles = nil }
+            .onEnded { _ in
+                anchorAngles = nil
+                // 시점을 돌릴 때마다 바로 적어 둔다 — 판을 나갈 때 한 번만 저장하면
+                // 앱이 갑자기 꺼졌을 때(`onDisappear`가 안 불릴 때) 마지막 각도를 놓친다.
+                viewport.saveAngle(azimuth: azimuth, elevation: elevation)
+            }
     }
 
     private static let fieldOfView: Float = 26
@@ -246,8 +270,10 @@ struct BoardScene: View {
     }
 
     private func resetView() {
-        azimuth = 0.55
-        elevation = 0.88
+        guard !viewport.locked else { return }
+        azimuth = ViewportSettings.defaultAzimuth
+        elevation = ViewportSettings.defaultElevation
+        viewport.saveAngle(azimuth: azimuth, elevation: elevation)
     }
 
     // MARK: - 씬
@@ -320,6 +346,6 @@ struct BoardScene: View {
 
 #Preview {
     if let level = LevelCatalog.all.first {
-        BoardScene(model: PuzzleModel(level: level))
+        BoardScene(model: PuzzleModel(level: level), viewport: ViewportSettings())
     }
 }

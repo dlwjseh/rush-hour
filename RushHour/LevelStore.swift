@@ -19,6 +19,10 @@ final class LevelStore {
     /// 지금 펼쳐 놓은 판. nil이면 목록 화면이다.
     private(set) var current: PuzzleModel?
 
+    /// 마지막으로 열었던 판. **닫아도 안 지운다** — 목록으로 돌아왔을 때 방금 하던 판에
+    /// 그대로 걸리게 하려는 값이라, `current`처럼 화면이 바뀌는 순간 비우면 못 쓴다.
+    private(set) var lastOpened: Level?
+
     private let defaults: UserDefaults
     private static let storageKey = "clearedLevels"
 
@@ -46,6 +50,7 @@ final class LevelStore {
     // MARK: - 판 열고 닫기
 
     func open(_ level: Level) {
+        lastOpened = level
         current = PuzzleModel(level: level) { [weak self] solved in
             self?.record(solved)
         }

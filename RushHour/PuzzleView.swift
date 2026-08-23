@@ -7,13 +7,14 @@ import RushHourCore
 /// 그래서 되돌리기는 비용이 없고 마음껏 더듬어 볼 수 있다 — 이 게임이 재는 건 수가 아니라 "풀었나"다.
 struct PuzzleView: View {
     let model: PuzzleModel
+    let viewport: ViewportSettings
     /// 목록으로 돌아간다. 판을 깬 뒤에도, 도중에 그만둘 때도 여기로 나간다.
     let close: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            BoardScene(model: model)
+            BoardScene(model: model, viewport: viewport)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay { clearedCard }
             controls
@@ -25,7 +26,9 @@ struct PuzzleView: View {
 
     // MARK: - 머리말
 
-    /// 나가는 길은 왼쪽 위 하나뿐이다. 판 이름이 가운데 오도록 양쪽에 같은 폭을 둔다.
+    /// 나가는 길은 왼쪽 위, 화면고정은 오른쪽 위. 판 이름이 가운데 오도록 양쪽에 같은 폭을
+    /// 두는 게 원칙이지만, 이 HStack 자체가 이미 헤더 전체 폭을 차지하고(`Spacer` 둘이 밀어낸다)
+    /// 그 위에 제목 `VStack`이 독립된 층으로 가운데 놓이므로 좌우 폭이 달라도 제목은 그대로 가운데다.
     private var header: some View {
         ZStack {
             VStack(spacing: 5) {
@@ -55,8 +58,30 @@ struct PuzzleView: View {
                 .accessibilityLabel("목록으로")
 
                 Spacer()
+
+                lockToggle
             }
         }
+    }
+
+    /// 화면고정 체크. 켜면 `BoardScene`의 궤도 회전이 멈춘다 — 판이 바뀌어도, 앱을 다시 켜도
+    /// 이 값은 그대로다(`ViewportSettings`가 전역으로 저장한다).
+    private var lockToggle: some View {
+        Button {
+            viewport.locked.toggle()
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: viewport.locked ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Diorama.ink.swiftUI.opacity(viewport.locked ? 1 : 0.35))
+                Text("화면고정")
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .foregroundStyle(Diorama.ink.swiftUI.opacity(0.6))
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("화면고정")
+        .accessibilityValue(viewport.locked ? "켬" : "끔")
     }
 
     // MARK: - 조작
@@ -123,7 +148,7 @@ struct PuzzleView: View {
     ZStack {
         DioramaBackdrop()
         if let level = LevelCatalog.all.first {
-            PuzzleView(model: PuzzleModel(level: level), close: {})
+            PuzzleView(model: PuzzleModel(level: level), viewport: ViewportSettings(), close: {})
         }
     }
 }

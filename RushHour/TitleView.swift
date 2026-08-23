@@ -5,7 +5,11 @@ import RushHourCore
 ///
 /// 버튼이 없으니 **기다리게 만들지 않는 게 전부다.** 그래서 1.6초 안에 끝나고, 아무 데나 누르면
 /// 바로 넘어간다. 그 짧은 시간에 보여줄 게 하나뿐이라 이 게임의 한 문장 —
-/// "빨간 차가 빠져나간다" — 를 그대로 연기한다.
+/// "혼잡한 도로를 탈출하자" — 를 그대로 연기한다.
+///
+/// 문구를 "빨간 차를 빼내라"에서 바꿨다 — 목표차 색은 판마다 다르게 지정할 수 있는데
+/// (`LevelPalette.targetColors`), 여기 쓰는 맛보기 판(`LevelCatalog.all.first`)이 우연히
+/// 빨강이라고 해서 게임 전체가 "빨간 차"를 찾는 것처럼 말하면 안 된다.
 struct TitleView: View {
     let onFinish: () -> Void
 
@@ -19,7 +23,7 @@ struct TitleView: View {
         VStack(spacing: 26) {
             wordmark
             board
-            Text("빨간 차를 빼내라")
+            Text("혼잡한 도로를 탈출하자")
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
                 .kerning(1.5)
                 .foregroundStyle(Diorama.ink.swiftUI.opacity(0.45))

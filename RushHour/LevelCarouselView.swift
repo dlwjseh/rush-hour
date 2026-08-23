@@ -275,13 +275,17 @@ struct LevelCarouselView: View {
         withAnimation(.smooth(duration: 0.3)) { focused = store.levels[next].id }
     }
 
-    /// 들어올 때 지금 할 판을 가운데 둔다. 판을 깨고 돌아오면 방금 열린 판이 여기 걸린다.
+    /// 들어올 때 지금 할 판을 가운데 둔다.
+    ///
+    /// **판을 깨고 돌아오면 방금 깬 그 판이 걸려야 한다** — `upNext`(다음에 할 안 깬 판)를 쓰면
+    /// 방금 깬 판을 지나쳐 그다음 판으로 가 버린다. `lastOpened`가 방금 연 판을 기억하고 있으니
+    /// 그게 있으면 그걸 쓰고, 앱을 막 켜서 아직 아무것도 안 열었을 때만 `upNext`로 돌아간다.
     /// 첫 배치라 애니메이션 없이 놓는다 — 열두 판을 훑고 지나가는 게 보이면 안 된다.
     private func focusCurrentLevel() {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
-            focused = store.upNext?.id ?? store.levels.last?.id
+            focused = store.lastOpened?.id ?? store.upNext?.id ?? store.levels.last?.id
         }
     }
 }

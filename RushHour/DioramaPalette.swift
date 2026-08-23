@@ -124,8 +124,15 @@ enum Diorama {
     static let lilac   = DioramaColor(0x8E7CC3)
     static let pink    = DioramaColor(0xE79CB0)
     static let leaf    = DioramaColor(0x7FB069)
+    /// 연두. `leaf`보다 노란 쪽으로 밀어서 한 판에 초록(`leaf`)과 나란히 놓여도 갈린다.
+    static let lime    = DioramaColor(0xA8C24A)
     static let blue    = DioramaColor(0x4A6FA5)
     static let clay    = DioramaColor(0xD98555)
+    /// 자주색. `pink`보다 짙고 `lilac`보다 붉게 눌러서 셋이 한 판에 같이 나와도 갈린다.
+    static let magenta = DioramaColor(0xA13673)
+    /// 남색. `blue`와 같은 계열이라 명도로 갈랐다 — `blue`보다 뚜렷이 어둡고 탁하게 눌러서
+    /// 옆에 놓여도 같은 파랑으로 뭉치지 않게 했다.
+    static let navy    = DioramaColor(0x2C3E70)
     /// 하얀 차. 판 자체가 검은 타일(`asphalt`)이라 그 위에서는 또렷하지만, 무대 배경(`paper`·`canvas`)과는
     /// 헷갈리지 않게 살짝 눌러 둔다 — 순백(0xFFFFFF)을 그대로 쓰면 카드 배경과 차 색이 같은 값이 된다.
     static let ivory   = DioramaColor(0xE4E0D8)
