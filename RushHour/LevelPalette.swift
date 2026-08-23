@@ -15,7 +15,7 @@ import RushHourCore
 /// 자동 순환으로 조용히 넘어간다 — 색을 안 정해도 판은 뜬다.
 enum LevelPalette {
     static let colors: [String: [DioramaColor]] = [
-        // A(초록) B(노란버스) D(보라) E(파랑) — C는 목표차라 여기 없다(기본값 tomato).
+        // A(초록) B(노란버스) D(보라) E(파랑) — X는 목표차(하양, 아래 targetColors).
         "1": [Diorama.leaf, Diorama.mustard, Diorama.lilac, Diorama.blue],
         // B(노란버스) C(초록) D(빨간소방차) — A는 목표차(하양, 아래 targetColors).
         "2": [Diorama.mustard, Diorama.leaf, Diorama.tomato],
@@ -120,6 +120,7 @@ enum LevelPalette {
 
     /// 목표차 색을 기본값(tomato) 대신 다른 색으로 두는 레벨만 여기 적는다.
     static let targetColors: [String: DioramaColor] = [
+        "1": Diorama.ivory,
         "2": Diorama.ivory,
         "3": Diorama.ivory,
         "4": Diorama.ivory,

@@ -39,15 +39,20 @@ enum VehicleModel {
         let color = color(of: vehicle, levelName: levelName)
         let (length, width) = BoardGeometry.footprint(of: vehicle)
 
+        // 목표차는 항상 구급차다 — 실루엣만으로 "빼내야 하는 차"가 곧바로 눈에 들어와야 한다.
         // 실루엣이 달라야 길이를 눈으로 세지 않는다. 2칸은 항상 승용차, 3칸은 트럭 아니면 버스
         // (`LevelPalette.kind(of:in:)`가 판마다 정한다).
-        switch LevelPalette.kind(of: vehicle, in: levelName) {
-        case .car:
-            buildCar(on: chassis, length: length, width: width, color: color)
-        case .truck:
-            buildTruck(on: chassis, length: length, width: width, color: color)
-        case .bus:
-            buildBus(on: chassis, length: length, width: width, color: color)
+        if vehicle.isTarget {
+            buildAmbulance(on: chassis, length: length, width: width, color: color)
+        } else {
+            switch LevelPalette.kind(of: vehicle, in: levelName) {
+            case .car:
+                buildCar(on: chassis, length: length, width: width, color: color)
+            case .truck:
+                buildTruck(on: chassis, length: length, width: width, color: color)
+            case .bus:
+                buildBus(on: chassis, length: length, width: width, color: color)
+            }
         }
 
         root.addChild(ShadowDecal.make(for: vehicle))
@@ -302,6 +307,116 @@ enum VehicleModel {
         addHeadlights(to: root, atX: length / 2, y: ride + bodyHeight * 0.6, width: width)
         // 버스는 트럭과 달리 축 배치가 대칭이다 — 앞뒤로 치우친 트럭 축과 대비된다.
         addWheels(to: root, atX: [-length * 0.32, length * 0.32], width: width)
+    }
+
+    // MARK: - 구급차 (목표차 전용)
+
+    /// 승용차보다 각지고 높은, 짧고 뭉툭한 승합차 몸통. 앞머리만 남기고 나머지를 전부
+    /// 캐빈으로 채워 트럭·버스와도 승용차와도 다른 실루엣을 만든다 — 목표차는 판마다
+    /// 위치가 바뀌어도 이 모양 하나로 곧장 눈에 띄어야 한다.
+    private static func buildAmbulance(on root: Entity, length: Float, width: Float, color: DioramaColor) {
+        // 승용차(0.017)보다 높고 각져야("cornerRadius"를 승용차 절반으로) 승합차로 읽힌다.
+        let bodyHeight: Float = 0.023
+
+        let body = ModelEntity(
+            mesh: .generateBox(width: length, height: bodyHeight, depth: width, cornerRadius: 0.004),
+            materials: [color.mattePlastic]
+        )
+        body.position.y = ride + bodyHeight / 2
+        root.addChild(body)
+
+        // 캐빈이 몸통 대부분을 덮고 앞머리만 짧게 남는다 — 승용차 캐빈(45%)보다 훨씬 길게
+        // 잡아야 세단이 아니라 뭉툭한 승합차로 보인다.
+        let cabinLength = length * 0.7
+        let cabinOffsetX = -length * 0.12
+        let glassHeight: Float = 0.007
+        let roofHeight: Float = 0.007
+        addCabin(
+            to: root,
+            baseY: ride + bodyHeight,
+            length: cabinLength,
+            width: width,
+            offsetX: cabinOffsetX,
+            glassHeight: glassHeight,
+            roofHeight: roofHeight,
+            color: color
+        )
+
+        addRedCross(to: root, atX: -length * 0.05, y: ride + bodyHeight * 0.55, width: width)
+
+        // 사이렌은 지붕 위에 있어야 한다 — 지붕은 `addCabin` 안에서 캐빈 길이의 86%로
+        // 줄어들므로(`addCabin` 참고) 그 앞쪽 끝 안쪽에 자리를 잡아야 지붕 밖으로 안 걸린다.
+        let roofFrontEdge = cabinOffsetX + cabinLength * 0.86 / 2
+        addSiren(
+            to: root,
+            atX: roofFrontEdge - 0.012,
+            topY: ride + bodyHeight + glassHeight + roofHeight,
+            width: width
+        )
+
+        addHeadlights(to: root, atX: length / 2, y: ride + bodyHeight * 0.5, width: width)
+        addWheels(to: root, atX: [-length * 0.29, length * 0.29], width: width)
+    }
+
+    /// 옆면에 붙는 빨간 십자. 좌우(±z)에 하나씩, 판보다 살짝 튀어나오게 붙여 도장처럼 읽히게 한다.
+    private static func addRedCross(to root: Entity, atX x: Float, y: Float, width: Float) {
+        let armLength: Float = 0.016
+        let armThickness: Float = 0.005
+        let depth: Float = 0.002
+        let cross = Diorama.tomato.mattePlastic
+
+        for side in [Float(-1), 1] {
+            let mount = Entity()
+            mount.position = [x, y, side * (width / 2 + depth / 2 - 0.0008)]
+
+            let horizontal = ModelEntity(
+                mesh: .generateBox(width: armLength, height: armThickness, depth: depth),
+                materials: [cross]
+            )
+            mount.addChild(horizontal)
+
+            let vertical = ModelEntity(
+                mesh: .generateBox(width: armThickness, height: armLength, depth: depth),
+                materials: [cross]
+            )
+            mount.addChild(vertical)
+
+            root.addChild(mount)
+        }
+    }
+
+    /// 앞머리 지붕 위 경광등. 초록 한 덩어리는 그냥 지붕에 얹은 혹으로 보인다 —
+    /// 차 폭을 가로질러 초록·아이보리·초록 세 토막으로 나눠야 진짜 라이트바처럼 읽힌다.
+    /// 가운데는 셋을 가르는 얇은 경계선 정도라 초록 두 덩이보다 훨씬 좁다.
+    private static func addSiren(to root: Entity, atX x: Float, topY: Float, width: Float) {
+        let sirenHeight: Float = 0.003
+        let sirenThickness: Float = 0.005
+        let barSpan = width * 0.6
+        let centerDepth = barSpan * 0.16
+        let sideDepth = (barSpan - centerDepth) / 2
+        // 순백은 아이보리 차체 위에서 너무 튄다 — 아이보리 쪽으로 살짝만 섞어 눈에 거슬리지 않게 한다.
+        let segments: [(color: DioramaColor, depth: Float)] = [
+            (Diorama.leaf, sideDepth),
+            (Diorama.ivory.lightened(0.6), centerDepth),
+            (Diorama.leaf, sideDepth)
+        ]
+
+        var edge = -barSpan / 2
+        for (color, depth) in segments {
+            let z = edge + depth / 2
+            let segment = ModelEntity(
+                mesh: .generateBox(
+                    width: sirenThickness,
+                    height: sirenHeight,
+                    depth: depth * 0.92,
+                    cornerRadius: 0.0012
+                ),
+                materials: [color.mattePlastic]
+            )
+            segment.position = [x, topY + sirenHeight / 2, z]
+            root.addChild(segment)
+            edge += depth
+        }
     }
 
     // MARK: - 캐빈 (유리창 띠 + 지붕)
