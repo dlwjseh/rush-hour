@@ -13,6 +13,11 @@ import RushHourCore
 ///
 /// 표에 없는 레벨이거나 배열 길이가 차 수보다 모자라면 `Diorama.bodyColor(forVehicleID:)`의
 /// 자동 순환으로 조용히 넘어간다 — 색을 안 정해도 판은 뜬다.
+///
+/// **소방차·경찰차 칸에 적힌 색은 이제 안 쓰인다.** 아래 `fireVehicles`·`policeVehicles`에
+/// 오른 차는 종류가 색까지 들고 온다(`VehicleKind.forcedColor`) — 소방차는 `cherry`,
+/// 경찰차는 흰 몸통에 파란 보닛이다. `colors`에 남은 `tomato`·`navy`·`teal` 같은 값은
+/// 전용 모델이 없던 시절의 임시 표기라 그대로 둬도 무해하지만, 이제 화면에는 안 나온다.
 enum LevelPalette {
     static let colors: [String: [DioramaColor]] = [
         // A(초록) B(노란버스) D(보라) E(파랑) — X는 목표차(하양, 아래 targetColors).
@@ -189,6 +194,66 @@ enum LevelPalette {
         "31": [3],
     ]
 
+    /// 3칸차 중 **소방차**로 그릴 차의 id들. 표에 없으면 트럭이나 버스다.
+    ///
+    /// 값은 `colors` 주석에 이미 적혀 있던 "빨간소방차" 표기를 그대로 옮긴 것이다 —
+    /// 전용 모델이 없던 동안 `tomato`로 임시 표시해 두었던 그 차들이다.
+    /// 색은 여기서 정하지 않는다: `VehicleKind.fire`가 `cherry`를 들고 온다.
+    ///
+    /// **한 판에 여럿 두면 사다리가 특징이 아니라 배경이 된다.** 레벨 7은 "쌍둥이"로 일부러
+    /// 두 대를 둔 판이라 예외로 남겨 뒀다 — 새 판에서는 한 대를 기본으로 잡아라.
+    static let fireVehicles: [String: Set<Int>] = [
+        "2": [3],
+        "3": [2],
+        "4": [4],
+        "7": [2, 4],
+        "8": [4],
+        "9": [2],
+        "10": [3],
+        "11": [6],
+        "12": [3],
+        "13": [2],
+        "14": [6],
+        "16": [3],
+        "17": [3],
+        "18": [2],
+        "19": [2],
+        "20": [5],
+        "21": [2],
+        "22": [2],
+        "23": [7],
+        "24": [7],
+        "25": [4],
+        "26": [7],
+        "27": [6],
+        "28": [3],
+        "29": [5],
+        "30": [3],
+        "31": [7],
+    ]
+
+    /// 2칸차 중 **경찰차**로 그릴 차의 id들. 표에 없으면 승용차다.
+    ///
+    /// 경찰차도 색을 스스로 정한다(흰 몸통 + 파란 보닛·트렁크) — `colors` 표에 이 차의
+    /// 색을 적어 둬도 무시된다. 판별 색을 쓰고 싶으면 여기서 빼면 된다.
+    static let policeVehicles: [String: Set<Int>] = [
+        "7": [5],
+        "10": [7],
+        "11": [5],
+        "14": [5],
+        "15": [1, 5],
+        "17": [6],
+        "20": [7],
+        "21": [5],
+        "24": [5],
+        "25": [6],
+        "26": [4, 10],
+        "27": [4, 9],
+        "28": [7],
+        "29": [6],
+        "31": [5, 9],
+    ]
+
     static func color(of vehicle: Vehicle, in levelName: String) -> DioramaColor {
         if vehicle.isTarget { return targetColors[levelName] ?? Diorama.tomato }
         guard let list = colors[levelName], vehicle.id >= 1, vehicle.id <= list.count else {
@@ -197,8 +262,14 @@ enum LevelPalette {
         return list[vehicle.id - 1]
     }
 
+    /// 길이가 먼저 갈래를 정하고, 그 안에서 표가 종류를 고른다 —
+    /// 2칸은 승용차 아니면 경찰차, 3칸은 트럭·버스·소방차다.
+    /// 조형이 길이를 깔고 있어서 뒤바꿔 쓸 수 없다(2칸 소방차는 사다리를 얹을 화물칸이 없다).
     static func kind(of vehicle: Vehicle, in levelName: String) -> VehicleKind {
-        guard vehicle.length >= 3 else { return .car }
+        guard vehicle.length >= 3 else {
+            return policeVehicles[levelName]?.contains(vehicle.id) == true ? .police : .car
+        }
+        if fireVehicles[levelName]?.contains(vehicle.id) == true { return .fire }
         return busVehicles[levelName]?.contains(vehicle.id) == true ? .bus : .truck
     }
 }
