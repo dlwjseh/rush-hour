@@ -110,20 +110,17 @@ struct BoardThumbnail: View {
         let x: Double = rim + cell * (Double(vehicle.col) + shift) + inset
         let y: Double = rim + cell * Double(vehicle.row) + inset
 
-        let color: DioramaColor = vehicle.isTarget
-            ? Diorama.tomato
-            : Diorama.bodyColor(forVehicleID: vehicle.id)
-        // 위에서 내려다본 무광 플라스틱. 단색으로 칠하면 스티커처럼 납작해진다.
-        let paint = LinearGradient(
-            colors: [color.lightened(0.16).swiftUI, color.darkened(0.05).swiftUI],
-            startPoint: .top,
-            endPoint: .bottom
-        )
+        // **길이를 항상 가로로 두고 그린 다음 세로 차만 통째로 돌린다.** 3D의 `VehicleModel`이
+        // 차체를 만들어 놓고 돌려 세우는 것과 같은 방식이다 — 방향마다 따로 그리면 두 벌이 된다.
+        let long: Double = span - inset * 2
+        let across: Double = cell - inset * 2
 
-        return RoundedRectangle(cornerRadius: cell * 0.28, style: .continuous)
-            .fill(paint)
+        return plan(vehicle, length: long, across: across, cell: cell)
+            .frame(width: long, height: across)
+            .rotationEffect(.degrees(horizontal ? 0 : 90))
             .frame(width: width, height: height)
-            // 빛은 3D 씬과 같이 왼쪽 위에서 온다.
+            // 빛은 3D 씬과 같이 왼쪽 위에서 온다. **돌리기 뒤에 그림자를 건다** —
+            // 앞에 걸면 세로 차의 그림자만 같이 돌아가서 엉뚱한 쪽으로 밀린다.
             .shadow(
                 color: Diorama.shadow.swiftUI.opacity(0.26),
                 radius: cell * 0.14,
@@ -131,6 +128,147 @@ struct BoardThumbnail: View {
                 y: cell * 0.09
             )
             .offset(x: x, y: y)
+    }
+
+    /// 위에서 내려다본 차 한 대. 길이가 가로(+x가 앞), 폭이 세로다.
+    @ViewBuilder
+    private func plan(_ vehicle: Vehicle, length: Double, across: Double, cell: Double) -> some View {
+        let radius: Double = cell * 0.28
+        let color: DioramaColor = bodyColor(of: vehicle)
+        // 단색으로 칠하면 스티커처럼 납작해진다. 위아래 그러데이션이 플라스틱을 만든다.
+        let paint = LinearGradient(
+            colors: [color.lightened(0.16).swiftUI, color.darkened(0.05).swiftUI],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+
+        ZStack {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(paint)
+
+            switch vehicle.kind {
+            case .fire:      ladder(length: length, across: across)
+            case .police:    hoodAndTrunk(length: length, across: across, radius: radius)
+            case .ambulance: crossOnRoof(length: length, across: across, radius: radius)
+            case .regular:   EmptyView()
+            }
+
+            if let x = beaconX(for: vehicle.kind, length: length) {
+                beacon(atX: x, length: length, across: across)
+            }
+        }
+    }
+
+    /// 썸네일에서 쓰는 몸통 색. 3D의 `VehicleModel.color(of:)`와 짝이지만 **구급차만 다르다** —
+    /// 3D에서는 흰 몸통 아래에 띠가 깔리는데, 여기서는 띠를 바탕으로 깔고 흰 지붕을 그 위에 얹는다.
+    private func bodyColor(of vehicle: Vehicle) -> DioramaColor {
+        if vehicle.isTarget { return Diorama.tomato }
+
+        switch vehicle.kind {
+        case .fire:      return Diorama.cherry
+        case .police:    return Diorama.paper
+        case .ambulance: return Diorama.tomato
+        case .regular:   return Diorama.bodyColor(forVehicleID: vehicle.id)
+        }
+    }
+
+    // MARK: - 긴급차 표식
+
+    /// 소방차의 사다리. **이게 소방차를 목표차와 갈라 주는 전부다** — 카드에서는 판이 손톱만 해서
+    /// 빨강 둘을 색으로는 못 가른다. 흰 격자가 있느냐 없느냐만 남는다.
+    private func ladder(length: Double, across: Double) -> some View {
+        let rail: Double = across * 0.11
+        let reach: Double = across * 0.26
+        let bars: Double = length * 0.62
+        let shift: Double = -length * 0.15
+        let rungs: Int = 5
+
+        return ZStack {
+            ForEach([-1.0, 1.0], id: \.self) { side in
+                Capsule(style: .continuous)
+                    .fill(Diorama.paper.swiftUI)
+                    .frame(width: bars, height: rail)
+                    .offset(x: shift, y: side * reach)
+            }
+            ForEach(0..<rungs, id: \.self) { index in
+                let step: Double = bars / Double(rungs)
+                let offset: Double = (Double(index) + 0.5) * step - bars / 2
+                RoundedRectangle(cornerRadius: rail * 0.4, style: .continuous)
+                    .fill(Diorama.paper.swiftUI)
+                    .frame(width: rail * 0.9, height: reach * 2)
+                    .offset(x: shift + offset, y: 0)
+            }
+        }
+    }
+
+    /// 경찰차의 보닛과 트렁크. 캐빈 앞뒤를 덮어 다섯 켜로 갈라 놓는다.
+    /// 3D와 같이 검정이 아니라 파랑이다 — 이유는 `Diorama.patrol`에 적어 뒀다.
+    private func hoodAndTrunk(length: Double, across: Double, radius: Double) -> some View {
+        let hood: Double = length * 0.37
+        let trunk: Double = length * 0.175
+
+        return ZStack {
+            Rectangle()
+                .fill(Diorama.patrol.swiftUI)
+                .frame(width: hood, height: across)
+                .offset(x: length / 2 - hood / 2)
+            Rectangle()
+                .fill(Diorama.patrol.swiftUI)
+                .frame(width: trunk, height: across)
+                .offset(x: -length / 2 + trunk / 2)
+        }
+        // **크기를 차체에 맞춰 못 박고 나서 자른다.** 안 박으면 ZStack이 제일 큰 자식(보닛)
+        // 크기로 줄어들고, 자르는 틀도 같이 줄어서 앞뒤 판이 통째로 잘려 나간다.
+        .frame(width: length, height: across)
+        // 몸통 모서리를 넘지 않게 잘라 낸다. 안 자르면 둥근 앞뒤에 각진 판이 튀어나온다.
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+
+    /// 구급차의 흰 지붕과 빨간 십자. 바탕(`tomato`)이 지붕 둘레에 띠로 남는다.
+    private func crossOnRoof(length: Double, across: Double, radius: Double) -> some View {
+        let arm: Double = across * 0.56
+        let thickness: Double = across * 0.20
+        let shift: Double = -length * 0.08
+
+        return ZStack {
+            RoundedRectangle(cornerRadius: radius * 0.8, style: .continuous)
+                .fill(Diorama.paper.swiftUI)
+                .frame(width: length * 0.90, height: across * 0.74)
+
+            RoundedRectangle(cornerRadius: thickness * 0.25, style: .continuous)
+                .fill(Diorama.tomato.swiftUI)
+                .frame(width: arm, height: thickness)
+                .offset(x: shift)
+            RoundedRectangle(cornerRadius: thickness * 0.25, style: .continuous)
+                .fill(Diorama.tomato.swiftUI)
+                .frame(width: thickness, height: arm)
+                .offset(x: shift)
+        }
+    }
+
+    /// 경광등 — 3D와 같이 셋이 공유하는 부품이다. 폭 방향으로 빨강·파랑이 나란히 선다.
+    private func beacon(atX x: Double, length: Double, across: Double) -> some View {
+        let bar: Double = max(1.5, length * 0.085)
+        let half: Double = across * 0.26
+
+        return VStack(spacing: 0) {
+            Rectangle().fill(Diorama.beaconRed.swiftUI)
+            Rectangle().fill(Diorama.beaconBlue.swiftUI)
+        }
+        .frame(width: bar, height: half * 2)
+        .clipShape(RoundedRectangle(cornerRadius: bar * 0.35, style: .continuous))
+        .offset(x: x)
+    }
+
+    /// 경광등이 앉는 자리. 3D에서 얹히는 지붕 위치를 그대로 따라간다 —
+    /// 소방차는 앞쪽 운전석, 구급차는 지붕 앞머리, 경찰차는 캐빈 한가운데다.
+    private func beaconX(for kind: VehicleKind, length: Double) -> Double? {
+        switch kind {
+        case .regular:   nil
+        case .fire:      length * 0.36
+        case .police:    -length * 0.10
+        case .ambulance: length * 0.14
+        }
     }
 }
 

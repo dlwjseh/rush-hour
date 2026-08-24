@@ -33,11 +33,21 @@ enum VehicleModel {
         let color = color(of: vehicle)
         let (length, width) = BoardGeometry.footprint(of: vehicle)
 
+        // 긴급차는 종류가 실루엣을 정하고, 나머지는 길이가 정한다 —
         // 2칸은 승용차, 3칸 이상은 트럭. 실루엣이 달라야 길이를 눈으로 세지 않는다.
-        if vehicle.length <= 2 {
-            buildCar(on: chassis, length: length, width: width, color: color)
-        } else {
-            buildTruck(on: chassis, length: length, width: width, color: color)
+        switch vehicle.kind {
+        case .fire:
+            buildFireTruck(on: chassis, length: length, width: width, color: color)
+        case .police:
+            buildPoliceCar(on: chassis, length: length, width: width)
+        case .ambulance:
+            buildAmbulance(on: chassis, length: length, width: width)
+        case .regular:
+            if vehicle.length <= 2 {
+                buildCar(on: chassis, length: length, width: width, color: color)
+            } else {
+                buildTruck(on: chassis, length: length, width: width, color: color)
+            }
         }
 
         root.addChild(ShadowDecal.make(for: vehicle))
@@ -59,8 +69,17 @@ enum VehicleModel {
     }
 
     /// 차 색. 조형과 "갈 수 있는 칸" 표시가 같은 색을 써야 둘이 한 차로 읽힌다.
+    ///
+    /// 긴급차는 색이 정해져 있어서 `id`로 돌리는 배정을 건너뛴다.
+    /// 구급차가 흰색인 건 몸통 얘기다 — 띠와 십자에만 `tomato`를 쓰므로 "빨간 차"로는 안 읽힌다.
     static func color(of vehicle: Vehicle) -> DioramaColor {
-        vehicle.isTarget ? Diorama.tomato : Diorama.bodyColor(forVehicleID: vehicle.id)
+        if vehicle.isTarget { return Diorama.tomato }
+
+        switch vehicle.kind {
+        case .fire:                 return Diorama.cherry
+        case .police, .ambulance:   return Diorama.paper
+        case .regular:              return Diorama.bodyColor(forVehicleID: vehicle.id)
+        }
     }
 
     // MARK: - 집기
@@ -102,9 +121,9 @@ enum VehicleModel {
     private static func pickShape(for vehicle: Vehicle) -> ShapeResource {
         let along = Float(vehicle.length) * BoardGeometry.cellSize
         let across = BoardGeometry.cellSize
-        // 제일 높은 차(트럭 화물칸 위에 얹은 패널)보다 넉넉히 위로 올라와야 한다 —
+        // 제일 높은 차(소방차 화물칸 위에 누운 사다리)보다 넉넉히 위로 올라와야 한다 —
         // 집으면 차가 `lift`만큼 더 떠오르는 것까지 포함해서 잡는다.
-        let height: Float = 0.065
+        let height: Float = 0.07
 
         let size: SIMD3<Float> = vehicle.orientation == .horizontal
             ? [along, height, across]
@@ -154,9 +173,27 @@ enum VehicleModel {
 
     /// 앞쪽 운전석 + 뒤쪽 높은 화물칸, 그리고 둘을 잇는 아래 프레임.
     ///
+    /// 트럭을 짓고 나온 치수. 소방차가 사다리와 경광등을 여기 얹는다 —
+    /// 값을 다시 계산하게 두면 화물칸을 조금 손볼 때마다 사다리가 조용히 어긋난다.
+    private struct TruckLayout {
+        /// 화물칸 윗면 패널의 윗면. 사다리가 여기 눕는다.
+        let deckY: Float
+        let deckCenterX: Float
+        let deckLength: Float
+        /// 운전석 지붕 윗면. 경광등이 여기 올라앉는다.
+        let cabRoofY: Float
+        let cabCenterX: Float
+    }
+
     /// 화물칸은 **차체와 같은 색**이다. 예전엔 밝게 띄웠는데, 트럭에서 제일 큰 덩어리라
     /// 그걸 흐리면 무슨 색 차인지 알아볼 수 없었다. 대신 윗면 패널만 밝혀 덩어리를 나눈다.
-    private static func buildTruck(on root: Entity, length: Float, width: Float, color: DioramaColor) {
+    @discardableResult
+    private static func buildTruck(
+        on root: Entity,
+        length: Float,
+        width: Float,
+        color: DioramaColor
+    ) -> TruckLayout {
         // 몸통을 통째로 이만큼 키운다. **화물칸만 키우면 안 된다** — 운전석이 눌린 것처럼 보이고
         // 캐빈 유리 띠가 얇아져서 위에서 봤을 때 창문이 사라진다.
         // 바퀴와 차고(`ride`)는 그대로다. 바퀴까지 키우면 차선(칸)을 넘고, 차고는 원래 트럭이 더 높다.
@@ -190,7 +227,7 @@ enum VehicleModel {
         cabBody.position = [cabCenterX, ride + frameHeight + cabBodyHeight / 2, 0]
         root.addChild(cabBody)
 
-        addCabin(
+        let cabRoofY = addCabin(
             to: root,
             baseY: ride + frameHeight + cabBodyHeight,
             length: cabLength * 0.86,
@@ -211,10 +248,12 @@ enum VehicleModel {
         root.addChild(cargo)
 
         // 윗면 패널. 큰 면이 통짜로 남으면 밋밋해서 여기만 밝힌다.
+        let lidHeight = 0.004 * heightScale
+        let lidLength = cargoLength * 0.9
         let lid = ModelEntity(
             mesh: .generateBox(
-                width: cargoLength * 0.9,
-                height: 0.004 * heightScale,
+                width: lidLength,
+                height: lidHeight,
                 depth: width * 0.9,
                 cornerRadius: 0.002
             ),
@@ -228,6 +267,287 @@ enum VehicleModel {
         // 앞바퀴는 짧아진 운전석 한가운데(길이의 0.38쯤) 아래로 당겨 둔다. 예전 자리(0.33)는
         // 운전석 뒤끝에 걸려서 바퀴가 화물칸 밑에서 튀어나온 것처럼 보인다.
         addWheels(to: root, atX: [-length * 0.32, -length * 0.06, length * 0.37], width: width)
+
+        return TruckLayout(
+            deckY: ride + frameHeight + cargoHeight + lidHeight / 2,
+            deckCenterX: cargoCenterX,
+            deckLength: lidLength,
+            cabRoofY: cabRoofY,
+            cabCenterX: cabCenterX
+        )
+    }
+
+    // MARK: - 소방차
+
+    /// 트럭 위에 **흰 사다리**를 눕히고 운전석 지붕에 경광등을 얹는다.
+    ///
+    /// **소방차를 갈라 주는 건 색이 아니라 이 사다리다.** 빨강은 목표차(`tomato`)와 붙어 있어서
+    /// 몸통 색만으로는 "빼내야 하는 차"가 둘로 보인다 — 팔레트에 원래 그렇게 적혀 있었다.
+    /// 위에서 내려다보면 목표차는 무늬 없는 매끈한 2칸이고 소방차는 흰 격자를 인 3칸이라,
+    /// 눈이 색보다 무늬를 먼저 잡는다. 그래서 **판당 소방차는 한 대까지**다 —
+    /// 여럿 두면 사다리가 특징이 아니라 배경이 된다.
+    private static func buildFireTruck(
+        on root: Entity,
+        length: Float,
+        width: Float,
+        color: DioramaColor
+    ) {
+        let truck = buildTruck(on: root, length: length, width: width, color: color)
+        addLadder(to: root, on: truck, width: width)
+        addBeacon(to: root, atX: truck.cabCenterX, roofY: truck.cabRoofY, width: width)
+    }
+
+    /// 화물칸 패널 위에 누운 사다리 — 레일 둘과 가로대.
+    ///
+    /// 가로대 수를 길이에서 뽑는다. 개수를 상수로 박으면 3칸이 아닌 소방차에서 간격이 무너진다.
+    private static func addLadder(to root: Entity, on truck: TruckLayout, width: Float) {
+        let rail = Diorama.paper.darkened(0.06)
+        let ladderLength = truck.deckLength * 0.94
+        let reach = width * 0.26
+        let y = truck.deckY + 0.0012
+
+        for side in [Float(-1), 1] {
+            let bar = ModelEntity(
+                mesh: .generateBox(
+                    width: ladderLength,
+                    height: 0.0024,
+                    depth: 0.0035,
+                    cornerRadius: 0.0011
+                ),
+                materials: [rail.mattePlastic]
+            )
+            bar.position = [truck.deckCenterX, y, side * reach]
+            root.addChild(bar)
+        }
+
+        // 가로대는 레일보다 얕게 둔다. 같은 높이면 격자가 아니라 통짜 판으로 뭉친다.
+        let rungs = 7
+        let step = ladderLength / Float(rungs)
+        for index in 0..<rungs {
+            let rung = ModelEntity(
+                mesh: .generateBox(
+                    width: 0.0028,
+                    height: 0.0016,
+                    depth: reach * 2,
+                    cornerRadius: 0.0007
+                ),
+                materials: [rail.mattePlastic]
+            )
+            let offset = (Float(index) + 0.5) * step - ladderLength / 2
+            rung.position = [truck.deckCenterX + offset, y - 0.0002, 0]
+            root.addChild(rung)
+        }
+    }
+
+    // MARK: - 경찰차
+
+    /// 흰 승용차에 **보닛과 트렁크만 다른 색으로** 칠한다.
+    ///
+    /// 위에서 내려다보면 파랑 · 유리 · 흰 지붕 · 유리 · 파랑의 다섯 켜가 된다 —
+    /// 무늬가 이렇게 또렷한 차는 판에 하나도 없어서 멀리서도 바로 집힌다.
+    /// 옆구리의 흰 문짝은 위에서 안 보이지만 안 보여도 상관없다, 지붕만으로 이미 갈라진다.
+    ///
+    /// **처음엔 흑백 순찰차로 짰다가 렌더해 보고 물렀다** — 검은 판이 검은 타일에 묻혀서
+    /// 차 앞뒤가 사라지고 흰 몸통만 두 토막으로 남았다(`Diorama.patrol` 참고).
+    ///
+    /// **헤드라이트와 휠캡을 어둡게 바꿔 끼우는 게 필수다.** 둘 다 원래 `paper`라
+    /// 흰 몸통에 그대로 박으면 통째로 사라진다.
+    private static func buildPoliceCar(on root: Entity, length: Float, width: Float) {
+        let color = Diorama.paper
+        let bodyHeight: Float = 0.017
+        let corner: Float = 0.0085
+
+        let body = ModelEntity(
+            mesh: .generateBox(width: length, height: bodyHeight, depth: width, cornerRadius: corner),
+            materials: [color.mattePlastic]
+        )
+        body.position.y = ride + bodyHeight / 2
+        root.addChild(body)
+
+        // 캐빈 자리는 승용차와 같다. 보닛·트렁크가 그 앞뒤를 나눠 갖는다.
+        let cabinLength = length * 0.45
+        let cabinCenterX = -length * 0.10
+        let cabinFront = cabinCenterX + cabinLength / 2
+        let cabinBack = cabinCenterX - cabinLength / 2
+
+        // **판을 차체 윗면의 평평한 부분 안에 가둔다.** 모서리를 둥글린 상자라 윗면에서
+        // 실제로 평평한 곳은 사방으로 반지름만큼 좁다 — 그걸 넘기면 판이 둥근 어깨 위로
+        // 삐져나와 허공에 뜨고, 화면에서는 차가 아니라 **바닥에 놓인 판때기**로 보인다.
+        let deck = width - corner * 2
+        let topY = ride + bodyHeight
+
+        addPanel(to: root, from: cabinFront, to: length / 2 - corner, depth: deck, topY: topY)
+        addPanel(to: root, from: -length / 2 + corner, to: cabinBack, depth: deck, topY: topY)
+
+        let roofY = addCabin(
+            to: root,
+            baseY: ride + bodyHeight,
+            length: cabinLength,
+            width: width,
+            offsetX: cabinCenterX,
+            glassHeight: 0.0105,
+            roofHeight: 0.0045,
+            color: color
+        )
+        addBeacon(to: root, atX: cabinCenterX, roofY: roofY, width: width)
+
+        addHeadlights(to: root, atX: length / 2, y: ride + bodyHeight * 0.62, width: width, onWhite: true)
+        addWheels(
+            to: root,
+            atX: [-length * 0.29, length * 0.29],
+            width: width,
+            capColor: Diorama.trimOnWhite
+        )
+    }
+
+    /// 차체 윗면에 얹는 판 — 보닛과 트렁크.
+    ///
+    /// 차체 윗면에 **걸치게** 둔다. 딱 맞춰 얹으면 같은 높이 두 면이 z-파이팅으로 지글거리고,
+    /// 띄우면 판이 차 위에 뜬 별도 조각으로 보인다. 반쯤 파묻으면 칠한 것으로 읽힌다.
+    private static func addPanel(
+        to root: Entity,
+        from startX: Float,
+        to endX: Float,
+        depth: Float,
+        topY: Float
+    ) {
+        let span = endX - startX
+        guard span > 0 else { return }
+
+        let panel = ModelEntity(
+            mesh: .generateBox(
+                width: span,
+                height: 0.0016,
+                depth: depth,
+                cornerRadius: 0.0007
+            ),
+            materials: [Diorama.patrol.mattePlastic]
+        )
+        panel.position = [(startX + endX) / 2, topY, 0]
+        root.addChild(panel)
+    }
+
+    // MARK: - 구급차
+
+    /// 밴이다 — **운전석과 뒤칸이 끊기지 않고 한 덩어리로 이어진다.**
+    ///
+    /// 트럭 조형을 그대로 쓰면 "흰 트럭"이 된다. 트럭의 특징인 1 : 3 틈과 아래 프레임이
+    /// 여기엔 없고, 대신 앞코만 낮게 떨어진다. 실루엣이 갈라지면 색을 덜 써도 된다.
+    ///
+    /// 허리 띠는 **따로 만든 부품이 아니다.** 아래 몸통을 `tomato`로 깔고 그 위에 조금 좁은
+    /// 흰 지붕을 얹으면, 지붕이 덮고 남은 둘레가 그대로 띠가 된다. 위에서 보면 흰 면을
+    /// 두른 빨간 테두리이고 옆에서 보면 허리에 두른 띠다 — 부품 하나로 두 몫을 한다.
+    private static func buildAmbulance(on root: Entity, length: Float, width: Float) {
+        let white = Diorama.paper
+        let stripe = Diorama.tomato
+
+        // 아래 몸통 = 띠 색. 지붕이 덮고 남는 가장자리만 밖에서 보인다.
+        let baseHeight: Float = 0.016
+        let base = ModelEntity(
+            mesh: .generateBox(width: length, height: baseHeight, depth: width, cornerRadius: 0.006),
+            materials: [stripe.mattePlastic]
+        )
+        base.position.y = ride + baseHeight / 2
+        root.addChild(base)
+
+        // 흰 아랫도리. 띠가 허리에만 남게 아래쪽을 도로 희게 덮는다.
+        let skirtHeight: Float = 0.0095
+        let skirt = ModelEntity(
+            mesh: .generateBox(
+                width: length * 0.995,
+                height: skirtHeight,
+                depth: width * 1.004,
+                cornerRadius: 0.005
+            ),
+            materials: [white.mattePlastic]
+        )
+        skirt.position.y = ride + skirtHeight / 2
+        root.addChild(skirt)
+
+        let waistY = ride + baseHeight
+
+        // 앞코: 지붕보다 낮아서 밴의 앞이 된다.
+        let noseHeight: Float = 0.007
+        let noseLength = length * 0.17
+        let nose = ModelEntity(
+            mesh: .generateBox(
+                width: noseLength,
+                height: noseHeight,
+                depth: width * 0.97,
+                cornerRadius: 0.003
+            ),
+            materials: [white.mattePlastic]
+        )
+        nose.position = [length / 2 - noseLength / 2, waistY + noseHeight / 2, 0]
+        root.addChild(nose)
+
+        // 앞유리: 지붕 앞면에 비스듬히 선 자리. 위에서 보면 지붕 앞을 가르는 어두운 띠다.
+        let cabinHeight: Float = 0.019
+        let glassLength = length * 0.06
+        let glass = ModelEntity(
+            mesh: .generateBox(
+                width: glassLength,
+                height: cabinHeight,
+                depth: width * 0.86,
+                cornerRadius: 0.0025
+            ),
+            materials: [Diorama.glass.glossyPlastic]
+        )
+        let glassCenterX = length / 2 - noseLength - glassLength / 2
+        glass.position = [glassCenterX, waistY + cabinHeight / 2, 0]
+        root.addChild(glass)
+
+        // 높은 뒤칸 + 지붕. 유리 뒤부터 꼬리까지 한 덩어리다.
+        let cabinBack = -length / 2
+        let cabinFront = glassCenterX - glassLength / 2
+        let cabinLength = cabinFront - cabinBack
+        let cabinCenterX = (cabinBack + cabinFront) / 2
+        let cabin = ModelEntity(
+            mesh: .generateBox(
+                width: cabinLength,
+                height: cabinHeight,
+                depth: width * 0.94,
+                cornerRadius: 0.004
+            ),
+            materials: [white.mattePlastic]
+        )
+        cabin.position = [cabinCenterX, waistY + cabinHeight / 2, 0]
+        root.addChild(cabin)
+
+        let roofY = waistY + cabinHeight
+        addCross(to: root, atX: cabinCenterX - cabinLength * 0.06, roofY: roofY, width: width)
+        addBeacon(to: root, atX: cabinFront - cabinLength * 0.12, roofY: roofY, width: width)
+
+        addHeadlights(to: root, atX: length / 2, y: ride + baseHeight * 0.55, width: width, onWhite: true)
+        addWheels(
+            to: root,
+            atX: [-length * 0.30, length * 0.30],
+            width: width,
+            capColor: Diorama.trimOnWhite
+        )
+    }
+
+    /// 지붕 한가운데 빨간 십자. **위에서 볼 때 구급차의 제1 신호다.**
+    ///
+    /// 옆면에 붙이면 카메라가 내려다보는 각도에서 거의 안 보인다 — 지붕이 화면에서 가장 큰 면이다.
+    private static func addCross(to root: Entity, atX x: Float, roofY: Float, width: Float) {
+        let arm = width * 0.60
+        let thickness = width * 0.21
+        let material = Diorama.tomato.mattePlastic
+
+        for horizontal in [true, false] {
+            let bar = ModelEntity(
+                mesh: .generateBox(
+                    width: horizontal ? arm : thickness,
+                    height: 0.0016,
+                    depth: horizontal ? thickness : arm,
+                    cornerRadius: 0.0006
+                ),
+                materials: [material]
+            )
+            bar.position = [x, roofY, 0]
+            root.addChild(bar)
+        }
     }
 
     // MARK: - 캐빈 (유리창 띠 + 지붕)
@@ -239,6 +559,9 @@ enum VehicleModel {
     /// 보이고 차는 색칠한 상자가 된다. 지붕을 줄여야 위에서 봤을 때 창문이 사방으로 둘러 보인다.
     ///
     /// 유리는 차체보다 좁다. 실제 차도 유리 부분이 차체 폭 안으로 들어가 있다.
+    ///
+    /// 지붕 윗면 높이를 돌려준다 — 경광등이 그 위에 올라앉아야 한다.
+    @discardableResult
     private static func addCabin(
         to root: Entity,
         baseY: Float,
@@ -248,7 +571,7 @@ enum VehicleModel {
         glassHeight: Float,
         roofHeight: Float,
         color: DioramaColor
-    ) {
+    ) -> Float {
         let glass = ModelEntity(
             mesh: .generateBox(
                 width: length,
@@ -275,6 +598,8 @@ enum VehicleModel {
         )
         roof.position = [offsetX, baseY + glassHeight + roofHeight / 2, 0]
         root.addChild(roof)
+
+        return baseY + glassHeight + roofHeight
     }
 
     // MARK: - 헤드라이트
@@ -284,13 +609,44 @@ enum VehicleModel {
     ///
     /// 앞면과 딱 맞추면 화면에서 1픽셀이라 안 보인다 — 살짝 튀어나오게 둬야 읽힌다.
     /// 칸 사이에 틈(`vehicleInset`)이 있어서 이만큼은 삐져나와도 옆 칸을 안 넘는다.
-    private static func addHeadlights(to root: Entity, atX x: Float, y: Float, width: Float) {
+    ///
+    /// **흰 차(경찰차·구급차)에서는 `onWhite`를 켜라.** 흰 몸통에 흰 램프를 박으면 통째로 사라진다.
+    private static func addHeadlights(
+        to root: Entity,
+        atX x: Float,
+        y: Float,
+        width: Float,
+        onWhite: Bool = false
+    ) {
+        let color = onWhite ? Diorama.trimOnWhite : Diorama.paper
         for z in [-width * 0.29, width * 0.29] {
             let lamp = ModelEntity(
                 mesh: .generateBox(width: 0.004, height: 0.006, depth: 0.009, cornerRadius: 0.002),
-                materials: [Diorama.paper.glossyPlastic]
+                materials: [color.glossyPlastic]
             )
             lamp.position = [x + 0.0005, y, z]
+            root.addChild(lamp)
+        }
+    }
+
+    // MARK: - 경광등
+
+    /// 지붕 위에 얹는 빨강·파랑 두 짝. **긴급차 셋이 공유하는 유일한 부품이다.**
+    ///
+    /// 폭 방향으로 두 색이 나란히 서고, 카메라가 위에서 보므로 그 가름이 그대로 보인다.
+    /// **광택 재질이어야 한다** — 씬이 전부 무광 덩어리라 여기만 빛을 튕겨야
+    /// "칠한 자국"이 아니라 "등"으로 읽힌다. 유리창·헤드라이트와 같은 규칙이다.
+    private static func addBeacon(to root: Entity, atX x: Float, roofY: Float, width: Float) {
+        let bar: Float = 0.005
+        let half = width * 0.30
+
+        for (color, side) in [(Diorama.beaconRed, Float(-1)), (Diorama.beaconBlue, 1)] {
+            let lamp = ModelEntity(
+                mesh: .generateBox(width: bar, height: 0.0035, depth: half, cornerRadius: 0.0012),
+                materials: [color.glossyPlastic]
+            )
+            // 지붕에 살짝 파묻어 둔다. 얹어만 두면 이음매가 떠 보인다.
+            lamp.position = [x, roofY + 0.0011, side * half / 2]
             root.addChild(lamp)
         }
     }
@@ -298,9 +654,16 @@ enum VehicleModel {
     // MARK: - 바퀴
 
     /// 타이어 + 밝은 휠캡. 통짜 검은 원기둥은 멀리서 점으로만 보인다.
-    private static func addWheels(to root: Entity, atX positions: [Float], width: Float) {
+    ///
+    /// 휠캡은 기본이 흰색이라 **흰 차에서는 `capColor`를 어둡게 넘겨야 한다.**
+    private static func addWheels(
+        to root: Entity,
+        atX positions: [Float],
+        width: Float,
+        capColor: DioramaColor = Diorama.paper.darkened(0.12)
+    ) {
         let tire = Diorama.ink.mattePlastic
-        let cap = Diorama.paper.darkened(0.12).mattePlastic
+        let cap = capColor.mattePlastic
 
         for x in positions {
             for side in [Float(-1), 1] {

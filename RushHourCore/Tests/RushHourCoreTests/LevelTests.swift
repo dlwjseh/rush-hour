@@ -90,6 +90,196 @@ struct LevelParsingTests {
     }
 }
 
+@Suite("레벨 · 긴급차")
+struct LevelSpecialTests {
+
+    static let 긴급차판 = """
+        # 출동
+        난이도: 입문
+        특수차: A=소방차, B=경찰차, C=구급차
+
+        ..A.C.
+        ..A.C.
+        XXA.C.
+        BB....
+        ......
+        ......
+        """
+
+    /// 칸으로 차를 찾는다. 차 번호는 글자가 처음 나온 순서라 알파벳 순서와 다르다 —
+    /// 번호로 찾으면 격자를 조금만 고쳐도 테스트가 엉뚱한 차를 본다.
+    private static func 차(at cell: Cell, in board: Board) throws -> Vehicle {
+        let id = try #require(board.vehicleID(at: cell))
+        return try #require(board.vehicle(id: id))
+    }
+
+    @Test("특수차 줄이 종류를 매긴다")
+    func 종류를_읽는다() throws {
+        let board = try #require(try Level.parse(Self.긴급차판).first).board
+        #expect(try Self.차(at: Cell(row: 0, col: 2), in: board).kind == .fire)
+        #expect(try Self.차(at: Cell(row: 3, col: 0), in: board).kind == .police)
+        #expect(try Self.차(at: Cell(row: 0, col: 4), in: board).kind == .ambulance)
+    }
+
+    /// 안 적으면 예전과 한 글자도 다르지 않게 읽혀야 한다.
+    @Test("특수차 줄이 없으면 전부 일반 차다")
+    func 안_적으면_일반차() throws {
+        let 긴급차가_있는_판 = LevelCatalog.all
+            .filter { $0.board.vehicles.contains { $0.kind != .regular } }
+            .map(\.name)
+
+        #expect(Set(긴급차가_있는_판) == ["도미노", "앞차부터", "퇴근길"])
+    }
+
+    /// **판당 소방차는 한 대까지다.** 소방차를 목표차와 갈라 주는 건 색이 아니라 사다리인데,
+    /// 빨간 사다리 차가 여럿이면 사다리가 특징이 아니라 배경이 되어 그 구분이 무너진다.
+    /// (`Diorama.cherry` 주석에 같은 규칙을 적어 뒀다.)
+    @Test("판당 소방차는 한 대까지다", arguments: LevelCatalog.all)
+    func 소방차는_한_대(_ level: Level) {
+        let 소방차 = level.board.vehicles.count { $0.kind == .fire }
+        #expect(소방차 <= 1, "\(level.name)에 소방차가 \(소방차)대 있다")
+    }
+
+    /// **규칙은 종류를 안 본다.** 종류만 다른 두 판의 최단 수가 같아야 한다.
+    @Test("종류를 매겨도 최단 수가 그대로다")
+    func 규칙에_영향이_없다() throws {
+        let 긴급 = try #require(try Level.parse(Self.긴급차판).first)
+        let 일반 = try #require(
+            try Level.parse(
+                Self.긴급차판
+                    .split(separator: "\n", omittingEmptySubsequences: false)
+                    .filter { !$0.hasPrefix("특수차:") }
+                    .joined(separator: "\n")
+            ).first
+        )
+        #expect(Solver.analyze(긴급.board).minimumMoves == Solver.analyze(일반.board).minimumMoves)
+    }
+
+    @Test("종류까지 왕복한다")
+    func 왕복() throws {
+        let level = try #require(try Level.parse(Self.긴급차판).first)
+        let 다시 = try #require(try Level.parse(level.text).first)
+        #expect(다시.board == level.board)
+        #expect(다시.board.vehicles.map(\.kind) == level.board.vehicles.map(\.kind))
+    }
+
+    @Test("차를 밀어도 종류가 따라간다")
+    func 밀어도_남는다() throws {
+        let level = try #require(try Level.parse(Self.긴급차판).first)
+        let 경찰차 = try Self.차(at: Cell(row: 3, col: 0), in: level.board)
+
+        var game = Game(board: level.board)
+        try game.play(Move(vehicleID: 경찰차.id, steps: 3))
+        #expect(game.board.vehicle(id: 경찰차.id)?.kind == .police)
+    }
+
+    @Test("모르는 종류면 던진다")
+    func 모르는_종류() {
+        #expect(throws: LevelError.unknownVehicleKind("견인차", line: 3)) {
+            try Level.parse("""
+                # 판
+                난이도: 입문
+                특수차: A=견인차
+                """)
+        }
+    }
+
+    @Test("등호가 없으면 던진다")
+    func 꼴이_틀렸다() {
+        #expect(throws: LevelError.badSpecialEntry("A 소방차", line: 3)) {
+            try Level.parse("""
+                # 판
+                난이도: 입문
+                특수차: A 소방차
+                """)
+        }
+    }
+
+    @Test("같은 글자에 두 번 매기면 던진다")
+    func 두_번_매김() {
+        #expect(throws: LevelError.duplicateSpecial("A", line: 3)) {
+            try Level.parse("""
+                # 판
+                난이도: 입문
+                특수차: A=소방차, A=경찰차
+                """)
+        }
+    }
+
+    /// 판을 고치다 글자가 바뀌면 긴급차가 소리 없이 사라진다. 그걸 막는다.
+    @Test("격자에 없는 글자를 가리키면 던진다")
+    func 없는_글자() {
+        #expect(throws: LevelError.unknownSpecialMark("Z", level: "판")) {
+            try Level.parse("""
+                # 판
+                난이도: 입문
+                특수차: Z=소방차
+
+                ......
+                ......
+                XX.A..
+                ...A..
+                ......
+                ......
+                """)
+        }
+    }
+
+    @Test("목표차에는 종류를 못 매긴다")
+    func 목표차는_안_된다() {
+        #expect(throws: LevelError.specialOnTarget(level: "판")) {
+            try Level.parse("""
+                # 판
+                난이도: 입문
+                특수차: X=경찰차
+
+                ......
+                ......
+                XX.A..
+                ...A..
+                ......
+                ......
+                """)
+        }
+    }
+
+    @Test("칸 수가 안 맞으면 던진다 — 소방차는 3칸이다")
+    func 길이가_안_맞다() {
+        #expect(throws: LevelError.specialLengthMismatch("A", kind: .fire, length: 2, level: "판")) {
+            try Level.parse("""
+                # 판
+                난이도: 입문
+                특수차: A=소방차
+
+                ......
+                ......
+                XX.A..
+                ...A..
+                ......
+                ......
+                """)
+        }
+    }
+
+    @Test("칸 수가 안 맞으면 던진다 — 경찰차는 2칸이다")
+    func 경찰차_길이() {
+        #expect(throws: LevelError.specialLengthMismatch("A", kind: .police, length: 3, level: "판")) {
+            try Level.parse("""
+                # 판
+                난이도: 입문
+                특수차: A=경찰차
+
+                ...A..
+                ...A..
+                XX.A..
+                ......
+                ......
+                ......
+                """)
+        }
+    }
+}
+
 @Suite("레벨 · 잘못 쓴 판")
 struct LevelErrorTests {
 

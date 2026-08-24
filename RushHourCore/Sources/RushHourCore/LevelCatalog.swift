@@ -78,6 +78,7 @@ public enum LevelCatalog {
 
         # 도미노
         난이도: 입문
+        특수차: A=경찰차, D=소방차, E=구급차
 
         ..AAD.
         ..B.D.
@@ -88,6 +89,7 @@ public enum LevelCatalog {
 
         # 앞차부터
         난이도: 보통
+        특수차: A=소방차, E=구급차, G=경찰차
 
         VAAAE.
         V..CE.
@@ -128,6 +130,7 @@ public enum LevelCatalog {
 
         # 퇴근길
         난이도: 어려움
+        특수차: A=소방차, E=구급차, V=경찰차
 
         VAAAE.
         V..CE.

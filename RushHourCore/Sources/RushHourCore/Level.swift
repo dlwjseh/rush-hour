@@ -18,6 +18,20 @@ public enum LevelError: Error, Equatable, Sendable {
     case duplicateName(String)
     /// 격자는 읽었는데 보드 규칙에 걸렸다.
     case invalidBoard(BoardError, level: String)
+
+    // 아래 넷은 `특수차:` 줄 전용이다.
+
+    /// `O=소방차` 꼴이 아니다.
+    case badSpecialEntry(String, line: Int)
+    case unknownVehicleKind(String, line: Int)
+    /// 같은 글자에 종류를 두 번 매겼다.
+    case duplicateSpecial(Character, line: Int)
+    /// 격자에 없는 글자를 가리켰다. 대개 판을 고치면서 글자가 바뀐 것이다.
+    case unknownSpecialMark(Character, level: String)
+    /// 목표차에는 종류를 매길 수 없다. 빨간 차는 언제나 빨간 차다.
+    case specialOnTarget(level: String)
+    /// 조형이 요구하는 칸 수와 다르다 — 소방차·구급차는 3칸, 경찰차는 2칸.
+    case specialLengthMismatch(Character, kind: VehicleKind, length: Int, level: String)
 }
 
 /// 퍼즐 한 판 + 사람이 부르는 이름과 등급.
@@ -56,6 +70,7 @@ extension Level {
 
     private static let nameMark: Character = "#"
     private static let difficultyKey = "난이도:"
+    private static let specialKey = "특수차:"
 
     /// 레벨 여러 개가 담긴 텍스트를 읽는다.
     ///
@@ -76,12 +91,23 @@ extension Level {
     ///
     /// **출구 줄은 따로 안 적는다** — `X`가 놓인 줄이 곧 출구다. 적을 게 하나 줄면
     /// 격자와 어긋날 일도 없다.
+    ///
+    /// 긴급차를 두려면 격자는 그대로 두고 머리말에 한 줄을 더한다:
+    ///
+    /// ```
+    /// # 정식 카드 1번
+    /// 난이도: 입문
+    /// 특수차: O=소방차, P=경찰차
+    /// ```
+    ///
+    /// **안 적으면 전부 일반 차다** — 이 줄이 없는 판은 예전과 한 글자도 다르지 않게 읽힌다.
     public static func parse(_ text: String) throws -> [Level] {
         var levels: [Level] = []
         var names: Set<String> = []
 
         var name: String?
         var difficulty: Solver.Difficulty?
+        var specials: [Character: VehicleKind] = [:]
         var rows: [(line: Int, text: String)] = []
 
         func finish() throws {
@@ -95,7 +121,9 @@ extension Level {
             guard names.insert(name).inserted else {
                 throw LevelError.duplicateName(name)
             }
-            levels.append(try build(name: name, difficulty: difficulty, rows: rows))
+            levels.append(
+                try build(name: name, difficulty: difficulty, specials: specials, rows: rows)
+            )
         }
 
         for (offset, raw) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
@@ -109,6 +137,7 @@ extension Level {
                 guard !title.isEmpty else { throw LevelError.missingName(line: number) }
                 name = String(title)
                 difficulty = nil
+                specials = [:]
                 rows = []
                 continue
             }
@@ -124,6 +153,11 @@ extension Level {
                 continue
             }
 
+            if line.hasPrefix(specialKey) {
+                specials = try parseSpecials(line.dropFirst(specialKey.count), line: number)
+                continue
+            }
+
             guard line.count == Board.size else {
                 throw LevelError.badRowLength(line: number, count: line.count)
             }
@@ -134,10 +168,48 @@ extension Level {
         return levels
     }
 
+    /// `O=소방차, P=경찰차`를 읽는다. 쉼표로 나누고 등호로 가른다.
+    ///
+    /// 격자에 그 글자가 실제로 있는지는 **여기서 안 본다** — 이 줄이 격자보다 먼저 나오기 때문이다.
+    /// 그 검사는 `build`가 차를 다 만든 뒤에 한다.
+    private static func parseSpecials(
+        _ text: Substring,
+        line: Int
+    ) throws -> [Character: VehicleKind] {
+        var specials: [Character: VehicleKind] = [:]
+
+        for raw in text.split(separator: ",") {
+            let entry = trimmed(raw)
+            if entry.isEmpty { continue }
+
+            let parts = entry.split(separator: "=", maxSplits: 1)
+            guard parts.count == 2 else {
+                throw LevelError.badSpecialEntry(String(entry), line: line)
+            }
+
+            let mark = trimmed(parts[0])
+            guard mark.count == 1, let character = mark.first else {
+                throw LevelError.badSpecialEntry(String(entry), line: line)
+            }
+
+            let label = String(trimmed(parts[1]))
+            guard let kind = VehicleKind(label: label) else {
+                throw LevelError.unknownVehicleKind(label, line: line)
+            }
+
+            guard specials.updateValue(kind, forKey: character) == nil else {
+                throw LevelError.duplicateSpecial(character, line: line)
+            }
+        }
+
+        return specials
+    }
+
     /// 글자 격자를 차 목록으로. 같은 글자가 모인 칸들이 차 한 대가 된다.
     private static func build(
         name: String,
         difficulty: Solver.Difficulty,
+        specials: [Character: VehicleKind],
         rows: [(line: Int, text: String)]
     ) throws -> Level {
         // 처음 나온 순서를 기억한다 — 차 번호가 곧 색이라, 순서가 흔들리면 색이 바뀐다.
@@ -157,6 +229,13 @@ extension Level {
 
         guard order.contains(target) else { throw LevelError.noTarget(level: name) }
 
+        // `특수차:` 줄이 격자에 없는 글자를 가리키면 여기서 걸린다. 조용히 넘기면 판을 고치다
+        // 글자가 바뀌었을 때 긴급차가 소리 없이 사라진다.
+        for mark in specials.keys where !order.contains(mark) {
+            throw LevelError.unknownSpecialMark(mark, level: name)
+        }
+        if specials[target] != nil { throw LevelError.specialOnTarget(level: name) }
+
         // 목표차가 0번이다. `Board.classic`과 같은 약속이고, 색을 고르는 쪽이 이걸 깔고 있다.
         var vehicles: [Vehicle] = []
         var nextID = 1
@@ -164,6 +243,15 @@ extension Level {
         for mark in order {
             let shape = try shape(mark, cells[mark]!, level: name)
             let isTarget = mark == target
+            let kind = specials[mark] ?? .regular
+
+            // 조형이 길이를 깔고 있다 — 2칸 소방차는 사다리를 얹을 화물칸이 없다.
+            if let required = kind.requiredLength, required != shape.length {
+                throw LevelError.specialLengthMismatch(
+                    mark, kind: kind, length: shape.length, level: name
+                )
+            }
+
             vehicles.append(
                 Vehicle(
                     id: isTarget ? 0 : nextID,
@@ -171,7 +259,8 @@ extension Level {
                     col: shape.col,
                     length: shape.length,
                     orientation: shape.orientation,
-                    isTarget: isTarget
+                    isTarget: isTarget,
+                    kind: kind
                 )
             )
             if !isTarget { nextID += 1 }
@@ -243,16 +332,24 @@ extension Level {
         // X는 목표차 몫이라 빼 둔다.
         let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWYZ")
         var grid = Array(repeating: Array(repeating: Level.empty, count: Board.size), count: Board.size)
+        // 차 번호 순서대로 모아야 `특수차:` 줄이 실행할 때마다 뒤바뀌지 않는다.
+        var specials: [String] = []
 
-        for vehicle in board.vehicles {
+        for vehicle in board.vehicles.sorted(by: { $0.id < $1.id }) {
             let mark = vehicle.isTarget ? Level.target : alphabet[(vehicle.id - 1) % alphabet.count]
             for cell in vehicle.cells {
                 grid[cell.row][cell.col] = mark
             }
+            if vehicle.kind != .regular {
+                specials.append("\(mark)=\(vehicle.kind.label)")
+            }
         }
 
-        let lines = ["# \(name)", "난이도: \(difficulty.label)", ""]
-            + grid.map { String($0) }
-        return lines.joined(separator: "\n")
+        var lines = ["# \(name)", "난이도: \(difficulty.label)"]
+        if !specials.isEmpty {
+            lines.append("특수차: \(specials.joined(separator: ", "))")
+        }
+        lines.append("")
+        return (lines + grid.map { String($0) }).joined(separator: "\n")
     }
 }
