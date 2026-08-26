@@ -14,6 +14,7 @@ struct LevelCarouselView: View {
     /// 지금 가운데 있는 판의 이름. `scrollPosition`이 읽고 쓴다.
     @State private var focused: String?
     @State private var showsSettings = false
+    @State private var showsJumpSheet = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,6 +31,13 @@ struct LevelCarouselView: View {
         .padding(.bottom, 18)
         .sheet(isPresented: $showsSettings) {
             SettingsView(store: store) { showsSettings = false }
+        }
+        .sheet(isPresented: $showsJumpSheet) {
+            LevelJumpView(store: store, current: store.levels[focusedIndex]) { level in
+                jump(to: level)
+            } close: {
+                showsJumpSheet = false
+            }
         }
         .task { focusCurrentLevel() }
     }
@@ -228,11 +236,20 @@ struct LevelCarouselView: View {
         HStack(spacing: 16) {
             stepButton(-1, icon: "chevron.left", label: "이전 판")
 
-            Text("\(focusedIndex + 1) / \(store.levels.count)")
-                .font(.system(size: 13, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(Diorama.ink.swiftUI.opacity(0.55))
-                .frame(minWidth: 62)
+            // 좌우로 한 판씩 넘기는 것과 별개로, 이 숫자 자체가 "몇 판 중 몇 번째"를 이미
+            // 말하고 있어 번호로 바로 뛰는 입구로 쓰기 좋다 — 판이 늘어날수록 한 장씩
+            // 넘겨서 원하는 데까지 가는 게 일이 되므로.
+            Button {
+                showsJumpSheet = true
+            } label: {
+                Text("\(focusedIndex + 1) / \(store.levels.count)")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Diorama.ink.swiftUI.opacity(0.55))
+                    .frame(minWidth: 62)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("판 번호로 이동")
 
             stepButton(1, icon: "chevron.right", label: "다음 판")
         }
@@ -273,6 +290,12 @@ struct LevelCarouselView: View {
         let next = focusedIndex + delta
         guard store.levels.indices.contains(next) else { return }
         withAnimation(.smooth(duration: 0.3)) { focused = store.levels[next].id }
+    }
+
+    /// 판 고르기 시트에서 번호를 짚었을 때. 시트를 먼저 닫고 카드를 그 자리로 스크롤한다.
+    private func jump(to level: Level) {
+        showsJumpSheet = false
+        withAnimation(.smooth(duration: 0.3)) { focused = level.id }
     }
 
     /// 들어올 때 지금 할 판을 가운데 둔다.
