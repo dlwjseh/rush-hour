@@ -121,6 +121,50 @@ enum LevelPalette {
         // L(갈색) J(노랑, D와 같은 색) — E는 목표차(하양, 아래 targetColors).
         "31": [Diorama.lime, Diorama.magenta, Diorama.mustard, Diorama.blue, Diorama.teal,
                Diorama.navy, Diorama.tomato, Diorama.leaf, Diorama.pink, Diorama.clay, Diorama.mustard],
+        // A(노란버스) B(분홍) C(자주색) D(빨간소방차) F(노란트럭) G(파랑) H(경찰차, 임시로 teal —
+        // J가 이미 남색이라 갈랐다) J(남색) L(초록) I(경찰차, 임시로 lime — H와 겹치지 않게 또
+        // 갈랐다) K(갈색) — E는 목표차(하양, 아래 targetColors).
+        "32": [Diorama.mustard, Diorama.pink, Diorama.magenta, Diorama.tomato, Diorama.mustard,
+               Diorama.blue, Diorama.teal, Diorama.navy, Diorama.leaf, Diorama.lime, Diorama.clay],
+        // A(연두) B(자주색) C(파랑) D(경찰차, 임시로 teal — F가 이미 남색이라 갈랐다) F(남색)
+        // G(노랑버스) H(초록) I(경찰차, 임시로 pink — D와 겹치지 않게 또 갈랐다) —
+        // E는 목표차(하양, 아래 targetColors).
+        "33": [Diorama.lime, Diorama.magenta, Diorama.blue, Diorama.teal, Diorama.navy,
+               Diorama.mustard, Diorama.leaf, Diorama.pink],
+        // A(연두) B(노란트럭) C(빨간소방차) D(노란버스) F(자주색) G(파랑) H(경찰차, 임시로 navy)
+        // I(초록) — E는 목표차(하양, 아래 targetColors).
+        "34": [Diorama.lime, Diorama.mustard, Diorama.tomato, Diorama.mustard, Diorama.magenta,
+               Diorama.blue, Diorama.navy, Diorama.leaf],
+        // A(연두) B(노란트럭) C(자주색) D(파랑) E(경찰차, 임시로 navy) G(보라) H(초록)
+        // I(경찰차, 임시로 teal — E와 겹치지 않게 갈랐다) J(갈색) — F는 목표차(하양, 아래 targetColors).
+        "35": [Diorama.lime, Diorama.mustard, Diorama.magenta, Diorama.blue, Diorama.navy,
+               Diorama.lilac, Diorama.leaf, Diorama.teal, Diorama.clay],
+        // A(노랑) B(자주색) C(노란버스) D(빨간소방차) F(노란트럭) G(빨간버스 — 소방차가 아니라
+        // 그냥 빨간 버스라 tomato를 그대로 쓴다) H(파랑) I(경찰차, 임시로 navy) J(보라) —
+        // E는 목표차(하양, 아래 targetColors).
+        "36": [Diorama.mustard, Diorama.magenta, Diorama.mustard, Diorama.tomato, Diorama.mustard,
+               Diorama.tomato, Diorama.blue, Diorama.navy, Diorama.lilac],
+        // A(노란버스) B(연두) C(자주색) D(파랑) E(경찰차, 임시로 navy) G(빨간소방차) H(노란트럭)
+        // I(보라) K(초록) J(경찰차, 임시로 teal — E와 겹치지 않게 갈랐다) L(빨간트럭 — 소방차가
+        // 아니라 그냥 빨간 트럭이라 tomato를 그대로 쓴다) — F는 목표차(하양, 아래 targetColors).
+        "37": [Diorama.mustard, Diorama.lime, Diorama.magenta, Diorama.blue, Diorama.navy,
+               Diorama.tomato, Diorama.mustard, Diorama.lilac, Diorama.leaf, Diorama.teal,
+               Diorama.tomato],
+        // A(노란트럭) B(연두) C(갈색) E(파랑) F(빨간소방차) I(노란버스) G(경찰차, 임시로 navy)
+        // H(보라) — D는 목표차(하양, 아래 targetColors).
+        "38": [Diorama.mustard, Diorama.lime, Diorama.clay, Diorama.blue, Diorama.tomato,
+               Diorama.mustard, Diorama.navy, Diorama.lilac],
+        // A(연두) B(자주색) C(노란버스) D(파랑) E(분홍) G(보라) H(초록) I(경찰차, 임시로 navy)
+        // J(갈색) L(노랑) K(주황 — clay, J와 같은 색) — F는 목표차(하양, 아래 targetColors).
+        "39": [Diorama.lime, Diorama.magenta, Diorama.mustard, Diorama.blue, Diorama.pink,
+               Diorama.lilac, Diorama.leaf, Diorama.navy, Diorama.clay, Diorama.mustard,
+               Diorama.clay],
+        // A(연두) B(자주색) C(노란트럭) D(파랑) E(경찰차, 임시로 navy) G(빨간소방차) I(보라)
+        // H(초록) J(경찰차, 임시로 teal — E와 겹치지 않게 갈랐다) K(갈색) L(노란버스) —
+        // F는 목표차(하양, 아래 targetColors).
+        "40": [Diorama.lime, Diorama.magenta, Diorama.mustard, Diorama.blue, Diorama.navy,
+               Diorama.tomato, Diorama.lilac, Diorama.leaf, Diorama.teal, Diorama.clay,
+               Diorama.mustard],
     ]
 
     /// 목표차 색을 기본값(tomato) 대신 다른 색으로 두는 레벨만 여기 적는다.
@@ -156,6 +200,15 @@ enum LevelPalette {
         "29": Diorama.ivory,
         "30": Diorama.ivory,
         "31": Diorama.ivory,
+        "32": Diorama.ivory,
+        "33": Diorama.ivory,
+        "34": Diorama.ivory,
+        "35": Diorama.ivory,
+        "36": Diorama.ivory,
+        "37": Diorama.ivory,
+        "38": Diorama.ivory,
+        "39": Diorama.ivory,
+        "40": Diorama.ivory,
     ]
 
     /// 3칸차 중 트럭이 아니라 **버스**로 그릴 차의 id들.
@@ -192,6 +245,13 @@ enum LevelPalette {
         "29": [9],
         "30": [1],
         "31": [3],
+        "32": [1],
+        "33": [6],
+        "36": [3, 6],
+        "37": [1],
+        "38": [6],
+        "39": [3],
+        "40": [11],
     ]
 
     /// 3칸차 중 **소방차**로 그릴 차의 id들. 표에 없으면 트럭이나 버스다.
@@ -230,6 +290,12 @@ enum LevelPalette {
         "29": [5],
         "30": [3],
         "31": [7],
+        "32": [4],
+        "34": [3],
+        "36": [4],
+        "37": [6],
+        "38": [5],
+        "40": [6],
     ]
 
     /// 2칸차 중 **경찰차**로 그릴 차의 id들. 표에 없으면 승용차다.
@@ -252,6 +318,15 @@ enum LevelPalette {
         "28": [7],
         "29": [6],
         "31": [5, 9],
+        "32": [7, 10],
+        "33": [4, 8],
+        "34": [7],
+        "35": [5, 8],
+        "36": [8],
+        "37": [5, 10],
+        "38": [7],
+        "39": [8],
+        "40": [5, 9],
     ]
 
     static func color(of vehicle: Vehicle, in levelName: String) -> DioramaColor {

@@ -339,5 +339,95 @@ public enum LevelCatalog {
         ..FGGM
         IIK.LM
         JJK.LM
+
+        # 32
+        난이도: 전문가
+
+        AAABBC
+        ..D..C
+        XXDF..
+        ..DFG.
+        HJJFGL
+        HIIKKL
+
+        # 33
+        난이도: 전문가
+
+        ..A.BB
+        ..A.C.
+        .DXXC.
+        .D..FF
+        GGG.HI
+        ....HI
+
+        # 34
+        난이도: 전문가
+
+        A..BBB
+        ACCC.D
+        XXFG.D
+        ..FG.D
+        ...HII
+        ...H..
+
+        # 35
+        난이도: 전문가
+
+        A.BBBC
+        A.DE.C
+        XXDE.G
+        .HHI.G
+        ...IJJ
+        ......
+
+        # 36
+        난이도: 전문가
+
+        AABC..
+        D.BC..
+        DXXC..
+        D..FFF
+        GGG.HI
+        JJ..HI
+
+        # 37
+        난이도: 전문가
+
+        AAABBC
+        ..DEEC
+        XXD.GH
+        I..KGH
+        IJJKGH
+        ..LLL.
+
+        # 38
+        난이도: 전문가
+
+        A..BCC
+        A..B..
+        AXXE..
+        FFFE.I
+        ..GHHI
+        ..G..I
+
+        # 39
+        난이도: 전문가
+
+        AA.BCD
+        E..BCD
+        E.XXCG
+        ...HHG
+        IIJ.LL
+        ..JKK.
+
+        # 40
+        난이도: 전문가
+
+        AA..BC
+        DE..BC
+        DE.XXC
+        G..I..
+        GHHIJJ
+        GKKLLL
         """
 }
