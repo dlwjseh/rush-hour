@@ -383,7 +383,16 @@ enum VehicleModel {
     ) {
         let truck = buildTruck(on: root, length: length, width: width, color: color)
         addLadder(to: root, on: truck, width: width)
-        addSiren(to: root, atX: truck.cabCenterX, topY: truck.cabRoofY, width: width)
+        // 차체와 같은 `cherry`를 그대로 쓰면 지붕 위에서 묻힌다 — 흰 쪽으로 살짝 밀어
+        // 분홍빛이 돌게 하면 같은 "빨강" 계열이면서도 차체와 갈린다.
+        let sirenRed = Diorama.cherry.lightened(0.3)
+        addSiren(
+            to: root,
+            atX: truck.cabCenterX,
+            topY: truck.cabRoofY,
+            width: width,
+            colors: (sirenRed, Diorama.paper, sirenRed)
+        )
     }
 
     /// 화물칸 패널 위에 누운 사다리 — 레일 둘과 가로대.
@@ -482,7 +491,13 @@ enum VehicleModel {
             roofHeight: 0.0045,
             color: color
         )
-        addSiren(to: root, atX: cabinCenterX, topY: roofY, width: width)
+        addSiren(
+            to: root,
+            atX: cabinCenterX,
+            topY: roofY,
+            width: width,
+            colors: (Diorama.cherry, Diorama.paper, Diorama.navy)
+        )
 
         addHeadlights(to: root, atX: length / 2, y: ride + bodyHeight * 0.62, width: width, onWhite: true)
         addWheels(
@@ -596,20 +611,29 @@ enum VehicleModel {
         }
     }
 
-    /// 앞머리 지붕 위 경광등. 초록 한 덩어리는 그냥 지붕에 얹은 혹으로 보인다 —
-    /// 차 폭을 가로질러 초록·아이보리·초록 세 토막으로 나눠야 진짜 라이트바처럼 읽힌다.
-    /// 가운데는 셋을 가르는 얇은 경계선 정도라 초록 두 덩이보다 훨씬 좁다.
-    private static func addSiren(to root: Entity, atX x: Float, topY: Float, width: Float) {
+    /// 앞머리 지붕 위 경광등. 색 한 덩어리는 그냥 지붕에 얹은 혹으로 보인다 —
+    /// 차 폭을 가로질러 좌·중앙·우 세 토막으로 나눠야 진짜 라이트바처럼 읽힌다.
+    /// 가운데는 양옆을 가르는 얇은 경계선 정도라 좌우 두 덩이보다 훨씬 좁다.
+    ///
+    /// 소방차·경찰차는 실제 사이렌 배색(빨강+흰색+빨강, 빨강+흰색+파랑)을 그대로 쓴다 —
+    /// 구급차만 초록·아이보리 조합을 쓴다(`colors` 기본값).
+    private static func addSiren(
+        to root: Entity,
+        atX x: Float,
+        topY: Float,
+        width: Float,
+        colors: (left: DioramaColor, center: DioramaColor, right: DioramaColor) =
+            (Diorama.leaf, Diorama.ivory.lightened(0.6), Diorama.leaf)
+    ) {
         let sirenHeight: Float = 0.003
         let sirenThickness: Float = 0.005
         let barSpan = width * 0.6
         let centerDepth = barSpan * 0.16
         let sideDepth = (barSpan - centerDepth) / 2
-        // 순백은 아이보리 차체 위에서 너무 튄다 — 아이보리 쪽으로 살짝만 섞어 눈에 거슬리지 않게 한다.
         let segments: [(color: DioramaColor, depth: Float)] = [
-            (Diorama.leaf, sideDepth),
-            (Diorama.ivory.lightened(0.6), centerDepth),
-            (Diorama.leaf, sideDepth)
+            (colors.left, sideDepth),
+            (colors.center, centerDepth),
+            (colors.right, sideDepth)
         ]
 
         var edge = -barSpan / 2
