@@ -1,7 +1,7 @@
 import RealityKit
 import RushHourCore
 
-/// 차종별 조형. `VehicleModel.make`가 종류를 보고 이 중 하나를 부른다.
+/// 차종별 조형 일곱. `VehicleModel.make`가 종류를 보고 이 중 하나를 부른다.
 ///
 /// **한 파일에 한 관심사다** — 여기는 "무슨 차로 보이나"만 다루고, 조립·집기 판정은
 /// `VehicleModel.swift`, 여러 차종이 나눠 쓰는 부품은 `VehicleParts.swift`에 있다.
@@ -380,6 +380,214 @@ extension VehicleModel {
         )
         panel.position = [(startX + endX) / 2, topY, 0]
         root.addChild(panel)
+    }
+
+    // MARK: - 포크레인
+
+    /// 무한궤도 위에 얹힌 상부체 + 앞으로 뻗은 붐·암·버킷.
+    ///
+    /// **포크레인을 갈라 주는 건 바퀴가 없다는 것과 앞으로 뻗은 팔이다.** 판에 있는 다른
+    /// 차는 전부 바퀴 넷(또는 여섯)이 옆구리에 붙은 상자인데, 이 차만 옆구리가 통짜
+    /// 궤도 두 줄이고 몸통 앞으로 팔이 나와 있다 — 위에서 내려다보면 앞칸 절반이
+    /// 몸통이 아니라 팔로 채워져서, 같은 3칸인데도 실루엣이 곧바로 갈린다.
+    ///
+    /// **팔을 접어 세우지 않고 앞으로 뻗는다.** 실제 포크레인처럼 붐을 몸통 위로 접어
+    /// 올리면 위에서 보는 카메라에서는 팔이 몸통에 겹쳐 접혀서 그냥 혹으로 보인다 —
+    /// 한 번만 꺾은 산 모양으로 앞으로 뻗어야 팔 길이가 화면에 그대로 나온다.
+    ///
+    /// **운전실을 한쪽으로 민다.** 가운데 두면 팔이 운전실 위로 지나가 겹치고, 그러면
+    /// 위에서 봤을 때 운전실이 사라진다. 실제 포크레인도 운전실이 왼쪽, 붐이 그 옆이다.
+    ///
+    /// 색은 판별 색을 그대로 쓴다(`VehicleKind.forcedColor`가 nil이다) — 다만
+    /// 배치는 `LevelPalette`에서 전부 `mustard`로 잡아 뒀다. 포크레인은 노랑이 관습이라
+    /// 그 편이 무슨 기계인지 빨리 읽힌다.
+    static func buildExcavator(on root: Entity, length: Float, width: Float, color: DioramaColor) {
+        let trackTopY = addTracks(to: root, length: length, width: width, color: color)
+
+        // 상부체. 뒤끝을 차 뒤끝에 맞추면 궤도보다 조금 뒤로 튀어나오는데, 그게 곧
+        // 카운터웨이트로 읽힌다 — 따로 덩어리를 붙이지 않아도 뒤가 무거워 보인다.
+        //
+        // **높이는 트럭·버스에 맞춘다.** 처음에 0.017로 뒀더니 운전실 지붕이 0.045라
+        // 트럭(0.053)·버스(0.056)보다 눈에 띄게 낮고 2칸짜리 구급차(0.043)에 가까웠다 —
+        // 같은 3칸차 셋이 나란히 서면 포크레인만 작은 차로 보였다. 궤도 위에 얹히느라
+        // 바닥부터 낮게 시작하는 데다 팔은 위가 아니라 앞으로 뻗어서 높이를 안 맡기
+        // 때문이라, 모자란 몫을 상부체가 다 져야 한다.
+        let houseHeight: Float = 0.024
+        let houseLength = length * 0.44
+        let houseCenterX = -length / 2 + houseLength / 2
+        let houseBaseY = trackTopY + 0.001
+        let houseTopY = houseBaseY + houseHeight
+
+        // **상부체는 궤도보다 좁다.** 폭을 꽉 채우면 위에서 내려다볼 때 상부체가 궤도를 통째로
+        // 덮어서 궤도가 안 보이고, 그러면 바퀴 없는 게 특징인 차인데 바닥이 아예 안 보인다.
+        let house = ModelEntity(
+            mesh: .generateBox(
+                width: houseLength,
+                height: houseHeight,
+                depth: width * 0.74,
+                cornerRadius: 0.005
+            ),
+            materials: [color.mattePlastic]
+        )
+        house.position = [houseCenterX, houseBaseY + houseHeight / 2, 0]
+        root.addChild(house)
+
+        // 엔진 후드. 트럭 화물칸 윗판과 같은 노릇이다 — 큰 면이 통짜로 남으면 밋밋하다.
+        // 운전실 뒤쪽에만 얹어서 앞(운전실)·뒤(엔진)로 상부체가 나뉘어 보이게 한다.
+        let hoodLength = houseLength * 0.42
+        let hood = ModelEntity(
+            mesh: .generateBox(
+                width: hoodLength,
+                height: 0.003,
+                depth: width * 0.62,
+                cornerRadius: 0.0015
+            ),
+            materials: [color.lightened(0.18).mattePlastic]
+        )
+        hood.position = [houseCenterX - houseLength * 0.26, houseTopY, 0]
+        root.addChild(hood)
+
+        // 운전실: 상부체 앞쪽 한쪽 옆. 붐이 반대쪽 옆으로 지나간다.
+        addCabin(
+            to: root,
+            baseY: houseTopY,
+            length: houseLength * 0.5,
+            width: width * 0.5,
+            offsetX: houseCenterX + houseLength * 0.24,
+            offsetZ: -width * 0.18,
+            glassHeight: 0.010,
+            roofHeight: 0.004,
+            color: color
+        )
+
+        addArm(
+            to: root,
+            length: length,
+            width: width,
+            pivot: [houseCenterX + houseLength / 2 - 0.002, houseBaseY + 0.010],
+            color: color
+        )
+    }
+
+    /// 무한궤도 두 줄과 둘을 잇는 하부 프레임. 궤도 윗면 높이를 돌려준다.
+    ///
+    /// **완전한 검정(`ink`)으로 두지 마라.** 타이어는 작은 점이라 검은 타일에 묻혀도
+    /// 되지만, 궤도는 차 옆구리 전체라 여기가 묻히면 상부체가 허공에 뜬 것처럼 보인다.
+    /// 검정에서 들어 올려 어두운 회색으로 둔다.
+    private static func addTracks(
+        to root: Entity,
+        length: Float,
+        width: Float,
+        color: DioramaColor
+    ) -> Float {
+        let trackHeight: Float = 0.013
+        let trackLength = length * 0.62
+        let trackDepth = width * 0.24
+        // 궤도는 몸통보다 짧고, 앞으로 뻗은 팔을 받치려고 뒤로 치우쳐 있다.
+        let trackCenterX = -length * 0.14
+        let rubber = Diorama.ink.lightened(0.25).mattePlastic
+
+        for side in [Float(-1), 1] {
+            let track = ModelEntity(
+                mesh: .generateBox(
+                    width: trackLength,
+                    height: trackHeight,
+                    depth: trackDepth,
+                    cornerRadius: trackHeight * 0.45
+                ),
+                materials: [rubber]
+            )
+            track.position = [trackCenterX, trackHeight / 2, side * (width / 2 - trackDepth / 2)]
+            root.addChild(track)
+        }
+
+        // 하부 프레임. 궤도 사이가 비어 있으면 두 줄이 따로 노는 막대로 보인다 —
+        // 궤도 윗면 아래에 파묻어서 둘을 하나로 묶는다.
+        let frameHeight: Float = 0.005
+        let frame = ModelEntity(
+            mesh: .generateBox(
+                width: trackLength * 0.7,
+                height: frameHeight,
+                depth: width * 0.55,
+                cornerRadius: 0.002
+            ),
+            materials: [color.darkened(0.3).mattePlastic]
+        )
+        frame.position = [trackCenterX, trackHeight - frameHeight / 2 - 0.0015, 0]
+        root.addChild(frame)
+
+        return trackHeight
+    }
+
+    /// 붐 → 암 → 버킷. 두 토막이 얕은 산 모양으로 꺾여 앞으로 뻗는다.
+    ///
+    /// 토막을 xy 평면에서 눕히는 것이라 **회전축은 z축이다** — 차 길이가 +x이므로
+    /// 여기서 각도를 주면 옆에서 본 팔이 꺾인다. y축으로 돌리면 팔이 옆으로 눕는다.
+    ///
+    /// 버킷은 **밝게** 둔다. 팔 끝에 달린 작은 조각이라 몸통 색으로 칠하면 팔이 그냥
+    /// 뭉툭하게 끝난 막대가 되고, 검게 칠하면 검은 타일에 묻혀 사라진다.
+    private static func addArm(
+        to root: Entity,
+        length: Float,
+        width: Float,
+        pivot: SIMD2<Float>,
+        color: DioramaColor
+    ) {
+        // 팔은 운전실 반대쪽 옆을 지난다(`buildExcavator` 참고).
+        //
+        // **가늘게 두면 팔이 아니라 안테나로 보인다.** 처음에 몸통 폭의 0.19로 뽑았더니
+        // 화면에서 노란 실 한 가닥이 되어 크레인 갈고리처럼 읽혔다 — 이 판에서 제일 가는
+        // 부품이 사다리 가로대(0.0028)인데 그것과 비슷했다. 사람 팔뚝만큼 두껍게 둬야 한다.
+        let armZ = width * 0.17
+        let armDepth = width * 0.30
+        let paint = color.mattePlastic
+
+        // **꺾이는 지점은 상부체가 높아진 만큼 같이 올라가야 한다.** 여기를 두고 상부체만
+        // 키우면 팔이 몸통 발치에서 나와 그대로 바닥으로 흐르는 막대가 되고, 산 모양이
+        // 사라지면서 어디가 붐이고 어디가 암인지 안 보인다. 운전실 지붕(0.052) 바로
+        // 아래까지 올려서 팔이 몸통과 같은 키로 읽히게 둔다.
+        let knuckle = SIMD2<Float>(length * 0.14, 0.046)
+        let tip = SIMD2<Float>(length * 0.41, 0.007)
+
+        func segment(from start: SIMD2<Float>, to end: SIMD2<Float>, thickness: Float) {
+            let delta = end - start
+            let span = (delta * delta).sum().squareRoot()
+            let bar = ModelEntity(
+                mesh: .generateBox(
+                    width: span,
+                    height: thickness,
+                    depth: armDepth,
+                    cornerRadius: thickness * 0.4
+                ),
+                materials: [paint]
+            )
+            let mid = (start + end) / 2
+            bar.position = [mid.x, mid.y, armZ]
+            bar.orientation = simd_quatf(angle: atan2(delta.y, delta.x), axis: [0, 0, 1])
+            root.addChild(bar)
+        }
+
+        segment(from: pivot, to: knuckle, thickness: 0.009)
+        segment(from: knuckle, to: tip, thickness: 0.0075)
+
+        // 버킷은 팔보다 넓고 낮게, 바닥에 닿게 둔다 — 팔 끝을 그냥 자르면 막대가 되고,
+        // 팔과 같은 굵기면 어디까지가 팔이고 어디부터가 버킷인지 안 보인다.
+        //
+        // **순백에 가깝게 두면 각설탕처럼 보인다.** 팔 끝에 놓인 작고 밝은 정육면체라
+        // 그렇다 — 강철 회색까지 눌러서 흰 부품(소방차 사다리)과 갈라 놓고, 앞으로 기울여
+        // 땅을 파는 자세를 준다. 팔 끝에 살짝 파묻어야 매달린 게 아니라 이어진 걸로 읽힌다.
+        let bucket = ModelEntity(
+            mesh: .generateBox(
+                width: 0.014,
+                height: 0.012,
+                depth: width * 0.46,
+                cornerRadius: 0.003
+            ),
+            materials: [Diorama.ink.lightened(0.6).mattePlastic]
+        )
+        bucket.position = [tip.x + 0.001, 0.006, armZ]
+        bucket.orientation = simd_quatf(angle: -0.35, axis: [0, 0, 1])
+        root.addChild(bucket)
     }
 
     // MARK: - 구급차 (목표차 전용)

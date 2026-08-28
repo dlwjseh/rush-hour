@@ -17,7 +17,7 @@ import RushHourCore
 /// 실제로는 성질이 다른 셋이 섞여 있었다 — 조형을 손보러 들어와서 집기 판정을 스쳐 지나가야 했다.
 ///
 /// - `VehicleModel.swift`(여기) — 조립·이름·색·집기. **차종을 하나도 모른다**, 종류를 보고 넘길 뿐이다.
-/// - `VehicleShapes.swift` — 차종별 조형 여섯(승용차·트럭·버스·소방차·경찰차·구급차).
+/// - `VehicleShapes.swift` — 차종별 조형 일곱(승용차·트럭·버스·소방차·경찰차·포크레인·구급차).
 /// - `VehicleParts.swift` — 여러 차종이 나눠 쓰는 부품(캐빈·경광등·헤드라이트·바퀴)과 공통 치수.
 ///
 /// 나뉜 쪽 멤버들이 `private`이 아닌 건 **파일이 갈렸기 때문이지 밖에 열어 준 게 아니다** —
@@ -29,13 +29,19 @@ import RushHourCore
 enum VehicleKind {
     case car, truck, bus
     case police, fire
+    case excavator
 
     /// 종류가 색까지 정하는 차라면 그 색. 아니면 nil — 판별 색을 쓴다.
+    ///
+    /// **포크레인은 여기 없다.** 노랑이 관습이지만 궤도와 앞으로 뻗은 팔만으로 이미
+    /// 갈리므로, 색까지 묶을 이유가 없다 — 대신 `LevelPalette`에서 배치마다 `mustard`로
+    /// 잡아 뒀다. 색을 여기서 고정하면 판 그림(`BoardThumbnail`)은 여전히 판별 색을
+    /// 쓰기 때문에 카드와 3D가 서로 다른 색이 된다(경찰차·소방차가 이미 그렇다).
     var forcedColor: DioramaColor? {
         switch self {
-        case .car, .truck, .bus: nil
-        case .police:            Diorama.paper
-        case .fire:              Diorama.cherry
+        case .car, .truck, .bus, .excavator: nil
+        case .police:                        Diorama.paper
+        case .fire:                          Diorama.cherry
         }
     }
 }
@@ -63,8 +69,8 @@ enum VehicleModel {
         let (length, width) = BoardGeometry.footprint(of: vehicle)
 
         // 목표차는 항상 구급차다 — 실루엣만으로 "빼내야 하는 차"가 곧바로 눈에 들어와야 한다.
-        // 실루엣이 달라야 길이를 눈으로 세지 않는다. 2칸은 항상 승용차, 3칸은 트럭 아니면 버스
-        // (`LevelPalette.kind(of:in:)`가 판마다 정한다).
+        // 실루엣이 달라야 길이를 눈으로 세지 않는다. 2칸은 승용차 아니면 경찰차, 3칸은
+        // 트럭·버스·소방차·포크레인이다(`LevelPalette.kind(of:in:)`가 판마다 정한다).
         if vehicle.isTarget {
             buildAmbulance(on: chassis, length: length, width: width, color: color)
         } else {
@@ -82,6 +88,8 @@ enum VehicleModel {
                 buildPoliceCar(on: chassis, length: length, width: width, color: paint)
             case .fire:
                 buildFireTruck(on: chassis, length: length, width: width, color: paint)
+            case .excavator:
+                buildExcavator(on: chassis, length: length, width: width, color: paint)
             }
         }
 

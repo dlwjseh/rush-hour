@@ -24,13 +24,13 @@ enum LevelPalette {
         "1": [Diorama.leaf, Diorama.mustard, Diorama.lilac, Diorama.blue],
         // B(노란버스) C(초록) D(빨간소방차) — A는 목표차(하양, 아래 targetColors).
         "2": [Diorama.mustard, Diorama.leaf, Diorama.tomato],
-        // E(노란트럭) B(빨간소방차) C(초록) D(노란버스) — A는 목표차(하양, 아래 targetColors).
+        // E(노란포크레인) B(빨간소방차) C(초록) D(노란버스) — A는 목표차(하양, 아래 targetColors).
         "3": [Diorama.mustard, Diorama.tomato, Diorama.leaf, Diorama.mustard],
         // A(노란트럭) B(초록) C(보라) E(빨간소방차) F(노란버스) G(남색) — D는 목표차(하양, 아래 targetColors).
         "4": [Diorama.mustard, Diorama.leaf, Diorama.lilac, Diorama.tomato, Diorama.mustard, Diorama.navy],
         // A(초록) C(노란버스) D(보라) E(파랑) — B는 목표차(하양, 아래 targetColors).
         "5": [Diorama.leaf, Diorama.mustard, Diorama.lilac, Diorama.blue],
-        // A(초록) C(보라) D(노란트럭) E(파랑) — B는 목표차(하양, 아래 targetColors).
+        // A(초록) C(보라) D(노란포크레인) E(파랑) — B는 목표차(하양, 아래 targetColors).
         "6": [Diorama.leaf, Diorama.lilac, Diorama.mustard, Diorama.blue],
         // B(노란버스) D(빨간소방차) C(노란트럭) E(빨간소방차, D와 쌍둥이) F(경찰차, 임시로 blue —
         // 경찰차 전용 모델이 생기면 VehicleKind에 .police 같은 걸 추가하고 여기도 바꿔야 한다) —
@@ -40,7 +40,7 @@ enum LevelPalette {
         "8": [Diorama.leaf, Diorama.lilac, Diorama.mustard, Diorama.tomato],
         // B(노란버스) C(빨간소방차) D(파란자동차) E(보라자동차) F(노란트럭) — A는 목표차(하양, 아래 targetColors).
         "9": [Diorama.mustard, Diorama.tomato, Diorama.blue, Diorama.lilac, Diorama.mustard],
-        // A(초록) B(노란트럭) C(빨간소방차) D(보라) F(노란버스) G(파랑) H(경찰차, 임시로 navy —
+        // A(초록) B(노란포크레인) C(빨간소방차) D(보라) F(노란버스) G(파랑) H(경찰차, 임시로 navy —
         // G가 이미 blue를 쓰고 있어 같은 판에서 겹치지 않게 남색으로 뒀다. 경찰차 전용 모델이
         // 생기면 VehicleKind에 .police 같은 걸 추가하고 여기도 바꿔야 한다) I(빨간트럭) —
         // E는 목표차(하양, 아래 targetColors).
@@ -52,7 +52,7 @@ enum LevelPalette {
                Diorama.tomato, Diorama.lilac],
         // A(노란트럭) B(초록) D(빨간소방차) E(노란버스) F(보라) — C는 목표차(하양, 아래 targetColors).
         "12": [Diorama.mustard, Diorama.leaf, Diorama.tomato, Diorama.mustard, Diorama.lilac],
-        // A(노란버스) D(빨간소방차) C(노란트럭) — B는 목표차(하양, 아래 targetColors).
+        // A(노란버스) D(빨간소방차) C(노란포크레인) — B는 목표차(하양, 아래 targetColors).
         "13": [Diorama.mustard, Diorama.tomato, Diorama.mustard],
         // A(초록) B(보라) D(노란버스) C(파랑) H(경찰차, 임시로 navy — 레벨10·11과 같은 이유)
         // F(빨간소방차) G(보라, B와 같은 색) — E는 목표차(하양, 아래 targetColors).
@@ -63,7 +63,7 @@ enum LevelPalette {
         "15": [Diorama.navy, Diorama.lilac, Diorama.mustard, Diorama.pink, Diorama.blue],
         // A(노란버스) B(초록) C(빨간소방차) E(보라) F(노란트럭) — D는 목표차(하양, 아래 targetColors).
         "16": [Diorama.mustard, Diorama.leaf, Diorama.tomato, Diorama.lilac, Diorama.mustard],
-        // A(노란트럭) B(초록) D(빨간소방차) E(보라) F(파랑) G(경찰차, 임시로 teal — 이 판은
+        // A(노란포크레인) B(초록) D(빨간소방차) E(보라) F(파랑) G(경찰차, 임시로 teal — 이 판은
         // 남색자동차(H)가 따로 있어 navy를 못 쓰므로 청록으로 갈랐다) H(남색자동차) I(노란버스) —
         // C는 목표차(하양, 아래 targetColors).
         "17": [Diorama.mustard, Diorama.leaf, Diorama.tomato, Diorama.lilac, Diorama.blue,
@@ -76,7 +76,7 @@ enum LevelPalette {
         // H(경찰차, 임시로 navy) — D는 목표차(하양, 아래 targetColors).
         "20": [Diorama.mustard, Diorama.leaf, Diorama.clay, Diorama.blue, Diorama.tomato,
                Diorama.mustard, Diorama.navy],
-        // A(노란버스) C(빨간소방차) D(초록) E(보라) F(경찰차, 임시로 navy) G(노란트럭) —
+        // A(노란버스) C(빨간소방차) D(초록) E(보라) F(경찰차, 임시로 navy) G(노란포크레인) —
         // B는 목표차(하양, 아래 targetColors).
         "21": [Diorama.mustard, Diorama.tomato, Diorama.leaf, Diorama.lilac, Diorama.navy,
                Diorama.mustard],
@@ -92,7 +92,7 @@ enum LevelPalette {
         "24": [Diorama.mustard, Diorama.leaf, Diorama.lilac, Diorama.blue, Diorama.teal,
                Diorama.navy, Diorama.tomato],
         // A(노란버스) B(초록) C(갈색 — clay) D(빨간소방차) F(파랑) G(경찰차, 임시로 navy)
-        // H(노란트럭) I(주황 — clay, C와 같은 색) J(초록, B와 같은 색) — E는 목표차(하양, 아래 targetColors).
+        // H(노란포크레인) I(주황 — clay, C와 같은 색) J(초록, B와 같은 색) — E는 목표차(하양, 아래 targetColors).
         "25": [Diorama.mustard, Diorama.leaf, Diorama.clay, Diorama.tomato, Diorama.blue,
                Diorama.navy, Diorama.mustard, Diorama.clay, Diorama.leaf],
         // A(초록) B(분홍) C(파랑) D(경찰차, 임시로 navy) E(보라) G(노란버스) H(빨간소방차)
@@ -110,7 +110,7 @@ enum LevelPalette {
         // I가 이미 남색이라 갈랐다) I(남색자동차) — C는 목표차(하양, 아래 targetColors).
         "28": [Diorama.mustard, Diorama.lime, Diorama.tomato, Diorama.lilac, Diorama.mustard,
                Diorama.blue, Diorama.teal, Diorama.navy],
-        // A(연두) B(자주색) C(노란트럭) E(파랑) F(빨간소방차) G(경찰차, 임시로 teal — H가 이미
+        // A(연두) B(자주색) C(노란포크레인) E(파랑) F(빨간소방차) G(경찰차, 임시로 teal — H가 이미
         // 남색이라 갈랐다) H(남색자동차) J(초록) I(노란버스) — D는 목표차(하양, 아래 targetColors).
         "29": [Diorama.lime, Diorama.magenta, Diorama.mustard, Diorama.blue, Diorama.tomato,
                Diorama.teal, Diorama.navy, Diorama.leaf, Diorama.mustard],
@@ -131,7 +131,7 @@ enum LevelPalette {
         // E는 목표차(하양, 아래 targetColors).
         "33": [Diorama.lime, Diorama.magenta, Diorama.blue, Diorama.teal, Diorama.navy,
                Diorama.mustard, Diorama.leaf, Diorama.pink],
-        // A(연두) B(노란트럭) C(빨간소방차) D(노란버스) F(자주색) G(파랑) H(경찰차, 임시로 navy)
+        // A(연두) B(노란포크레인) C(빨간소방차) D(노란버스) F(자주색) G(파랑) H(경찰차, 임시로 navy)
         // I(초록) — E는 목표차(하양, 아래 targetColors).
         "34": [Diorama.lime, Diorama.mustard, Diorama.tomato, Diorama.mustard, Diorama.magenta,
                Diorama.blue, Diorama.navy, Diorama.leaf],
@@ -150,7 +150,7 @@ enum LevelPalette {
         "37": [Diorama.mustard, Diorama.lime, Diorama.magenta, Diorama.blue, Diorama.navy,
                Diorama.tomato, Diorama.mustard, Diorama.lilac, Diorama.leaf, Diorama.teal,
                Diorama.tomato],
-        // A(노란트럭) B(연두) C(갈색) E(파랑) F(빨간소방차) I(노란버스) G(경찰차, 임시로 navy)
+        // A(노란포크레인) B(연두) C(갈색) E(파랑) F(빨간소방차) I(노란버스) G(경찰차, 임시로 navy)
         // H(보라) — D는 목표차(하양, 아래 targetColors).
         "38": [Diorama.mustard, Diorama.lime, Diorama.clay, Diorama.blue, Diorama.tomato,
                Diorama.mustard, Diorama.navy, Diorama.lilac],
@@ -298,6 +298,28 @@ enum LevelPalette {
         "40": [6],
     ]
 
+    /// 3칸차 중 **포크레인**으로 그릴 차의 id들. 표에 없으면 트럭이나 버스다.
+    ///
+    /// 소방차와 같은 규칙이다 — **한 판에 한 대.** 궤도와 앞으로 뻗은 팔이 특징인데
+    /// 여럿 두면 그게 특징이 아니라 배경이 된다.
+    ///
+    /// 여기 오른 차는 전부 원래 그냥 노란 트럭이던 자리다 — 버스도 소방차도 아닌
+    /// 3칸차가 판마다 하나씩 있어서, 3칸차 셋이 다 트럭으로만 보이던 판들에 골라 넣었다.
+    /// 색은 `colors` 표가 정한다(전부 `mustard`) — 포크레인은 노랑이 관습이라
+    /// 그대로 두는 게 무슨 기계인지 빨리 읽힌다.
+    static let excavatorVehicles: [String: Set<Int>] = [
+        "3": [1],
+        "6": [3],
+        "10": [2],
+        "13": [3],
+        "17": [1],
+        "21": [6],
+        "25": [7],
+        "29": [3],
+        "34": [2],
+        "38": [1],
+    ]
+
     /// 2칸차 중 **경찰차**로 그릴 차의 id들. 표에 없으면 승용차다.
     ///
     /// 경찰차도 색을 스스로 정한다(흰 몸통 + 파란 보닛·트렁크) — `colors` 표에 이 차의
@@ -338,13 +360,18 @@ enum LevelPalette {
     }
 
     /// 길이가 먼저 갈래를 정하고, 그 안에서 표가 종류를 고른다 —
-    /// 2칸은 승용차 아니면 경찰차, 3칸은 트럭·버스·소방차다.
-    /// 조형이 길이를 깔고 있어서 뒤바꿔 쓸 수 없다(2칸 소방차는 사다리를 얹을 화물칸이 없다).
+    /// 2칸은 승용차 아니면 경찰차, 3칸은 트럭·버스·소방차·포크레인이다.
+    /// 조형이 길이를 깔고 있어서 뒤바꿔 쓸 수 없다(2칸 소방차는 사다리를 얹을 화물칸이 없고,
+    /// 2칸 포크레인은 궤도 뒤로 상부체를, 그 앞으로 팔을 놓을 자리가 없다).
+    ///
+    /// **한 차가 두 표에 동시에 오르면 여기 적힌 순서가 이긴다.** 표를 손으로 쓰다 보면
+    /// 생기는 일이라, 조용히 둘 다 되는 것보다 순서가 정해져 있는 편이 낫다.
     static func kind(of vehicle: Vehicle, in levelName: String) -> VehicleKind {
         guard vehicle.length >= 3 else {
             return policeVehicles[levelName]?.contains(vehicle.id) == true ? .police : .car
         }
         if fireVehicles[levelName]?.contains(vehicle.id) == true { return .fire }
+        if excavatorVehicles[levelName]?.contains(vehicle.id) == true { return .excavator }
         return busVehicles[levelName]?.contains(vehicle.id) == true ? .bus : .truck
     }
 }

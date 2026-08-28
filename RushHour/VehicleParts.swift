@@ -25,6 +25,9 @@ extension VehicleModel {
     ///
     /// 유리는 차체보다 좁다. 실제 차도 유리 부분이 차체 폭 안으로 들어가 있다.
     ///
+    /// `offsetZ`는 캐빈을 차 한가운데에서 옆으로 밀 때만 쓴다 — 지금은 포크레인 하나뿐이다
+    /// (운전실이 왼쪽에 붙고 그 옆으로 붐이 뻗는다). 자동차는 전부 가운데(0)다.
+    ///
     /// 지붕 윗면 높이를 돌려준다 — 경광등이 그 위에 올라앉아야 한다.
     @discardableResult
     static func addCabin(
@@ -33,6 +36,7 @@ extension VehicleModel {
         length: Float,
         width: Float,
         offsetX: Float,
+        offsetZ: Float = 0,
         glassHeight: Float,
         roofHeight: Float,
         color: DioramaColor
@@ -46,7 +50,7 @@ extension VehicleModel {
             ),
             materials: [Diorama.glass.glossyPlastic]
         )
-        glass.position = [offsetX, baseY + glassHeight / 2, 0]
+        glass.position = [offsetX, baseY + glassHeight / 2, offsetZ]
         root.addChild(glass)
 
         // 지붕은 캐빈을 거의 덮는다. 유리는 가장자리에 얇은 테두리로만 남아야 한다 —
@@ -61,7 +65,7 @@ extension VehicleModel {
             ),
             materials: [color.mattePlastic]
         )
-        roof.position = [offsetX, baseY + glassHeight + roofHeight / 2, 0]
+        roof.position = [offsetX, baseY + glassHeight + roofHeight / 2, offsetZ]
         root.addChild(roof)
 
         return baseY + glassHeight + roofHeight
