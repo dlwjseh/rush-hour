@@ -102,7 +102,15 @@ struct LevelCarouselView: View {
 
             VStack(spacing: 16) {
                 ScrollView(.horizontal) {
-                    HStack(spacing: 16) {
+                    // **`LazyHStack`이라야 한다.** 그냥 `HStack`이면 목록에 들어서는 순간
+                    // 판 그림(`BoardThumbnail`) 마흔 장이 한꺼번에 만들어진다 — 한 장이
+                    // 36칸에 차 열 몇 대라 판이 늘수록 그대로 무거워진다.
+                    //
+                    // 화면 밖 판으로 바로 뛰는 것(`focusCurrentLevel`·`jump`)이 lazy에서도
+                    // 되는 건 **카드 폭이 고정이라서**다. 스크롤 뷰가 아직 안 만든 카드의
+                    // 자리를 폭으로 계산할 수 있다 — 카드 폭을 내용에 맡기면 그때부터
+                    // 어긋난다.
+                    LazyHStack(spacing: 16) {
                         ForEach(store.levels, id: \.id) { level in
                             card(level: level)
                                 .frame(width: width)
