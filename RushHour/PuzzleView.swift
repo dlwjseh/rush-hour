@@ -8,6 +8,10 @@ import RushHourCore
 struct PuzzleView: View {
     let model: PuzzleModel
     let viewport: ViewportSettings
+    /// 순서상 바로 다음 판. 마지막 판이면 nil이고, 그때는 탈출 카드에 "다음 판"이 안 뜬다.
+    let next: Level?
+    /// 다음 판을 연다. 목록을 거치지 않고 곧장 넘어간다.
+    let open: (Level) -> Void
     /// 목록으로 돌아간다. 판을 깬 뒤에도, 도중에 그만둘 때도 여기로 나간다.
     let close: () -> Void
 
@@ -119,6 +123,11 @@ struct PuzzleView: View {
 
     /// 목표차가 보드 밖으로 다 나간 **뒤에** 올라온다. 차가 나가는 걸 가리면 안 되기 때문에
     /// 국면이 `.cleared`로 넘어가는 시점을 `PuzzleModel`이 잡아 준다.
+    ///
+    /// **여기서 할 일은 "다음 판"이다.** 목록으로 나가면 카드를 다시 찾아 넘기고 시작을
+    /// 눌러야 하는데, 방금 한 판을 깬 사람이 다음에 하려는 건 거의 언제나 그다음 판이다 —
+    /// 그래서 잉크 알약(이 카드의 본 행동)이 다음 판을 맡고, 목록은 흰 알약으로 물러난다.
+    /// 마지막 판을 깨면 다음이 없으니 목록만 남는다.
     @ViewBuilder
     private var clearedCard: some View {
         if model.phase == .cleared {
@@ -128,8 +137,15 @@ struct PuzzleView: View {
                     .kerning(2)
                     .foregroundStyle(Diorama.tomato.swiftUI)
 
-                Button("목록으로") { close() }
-                    .buttonStyle(PlinthButtonStyle())
+                VStack(spacing: 12) {
+                    if let next {
+                        Button("다음 판") { open(next) }
+                            .buttonStyle(InkButtonStyle())
+                    }
+
+                    Button("목록으로") { close() }
+                        .buttonStyle(PlinthButtonStyle())
+                }
             }
             .padding(.horizontal, 48)
             .padding(.vertical, 34)
@@ -148,7 +164,13 @@ struct PuzzleView: View {
     ZStack {
         DioramaBackdrop()
         if let level = LevelCatalog.all.first {
-            PuzzleView(model: PuzzleModel(level: level), viewport: ViewportSettings(), close: {})
+            PuzzleView(
+                model: PuzzleModel(level: level),
+                viewport: ViewportSettings(),
+                next: LevelCatalog.all.dropFirst().first,
+                open: { _ in },
+                close: {}
+            )
         }
     }
 }

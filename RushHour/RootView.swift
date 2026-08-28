@@ -18,7 +18,16 @@ struct RootView: View {
                 TitleView { dismissTitle() }
                     .transition(.opacity)
             } else if let model = store.current {
-                PuzzleView(model: model, viewport: viewport) { store.closeLevel() }
+                PuzzleView(
+                    model: model,
+                    viewport: viewport,
+                    // 탈출 카드의 "다음 판". 목록을 거치지 않고 곧장 그다음 판을 연다 —
+                    // `store.open`이 `current`를 갈아 끼우면 아래 `.id`가 바뀌면서
+                    // 씬이 통째로 새로 지어진다.
+                    next: store.next(after: model.level),
+                    open: { store.open($0) },
+                    close: { store.closeLevel() }
+                )
                     // **판마다 씬을 새로 짓는다.** `RealityView`의 `make`는 한 번만 도는데,
                     // 판이 바뀌면 차 구성 자체가 달라져서 갱신으로는 못 따라간다.
                     // 이름을 id로 걸어 두면 다른 판으로 갈 때 씬이 통째로 다시 만들어진다.

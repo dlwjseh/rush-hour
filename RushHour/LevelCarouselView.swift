@@ -213,18 +213,16 @@ struct LevelCarouselView: View {
     /// 시작은 이 화면에 하나뿐인 행동이라 넘겨도 자리가 안 바뀌는 게 맞다 —
     /// 카드 안에 있을 때는 버튼이 판마다 하나씩 따라와서, 넘길 때마다 카드와 같이 흘러갔다.
     ///
-    /// 카드 폭에 맞추지 않고 제 글자만큼만 넓다. 카드 폭은 화면 크기에 따라 잘리는데(`carousel`),
-    /// 거기 맞추려 들면 어떤 화면에서는 카드보다 넓어져서 도로 어긋난다.
+    /// 이 화면에 하나뿐인 행동이라 잉크 알약(`InkButtonStyle`)이다 — 폭을 카드에 맞추지 않는
+    /// 이유까지 그 스타일에 적어 뒀다.
     private var startButton: some View {
         let level = store.levels[focusedIndex]
         return Button {
             store.open(level)
         } label: {
-            // 회색 배경 위에서 유일하게 어두운 덩어리다. 흰 알약(`PlinthButtonStyle`)은
-            // 되돌리기처럼 곁가지 행동의 몸이고, 이 화면의 본 행동은 색을 뒤집어 구분한다.
             Text(store.isCleared(level) ? "다시 하기" : "시작")
         }
-        .buttonStyle(StartButtonStyle())
+        .buttonStyle(InkButtonStyle())
         // 카드가 바뀌면 글자도 바뀐다. 넘기는 동안 글자가 튀지 않게 같이 흐른다.
         .animation(.smooth(duration: 0.2), value: store.isCleared(level))
     }
@@ -310,28 +308,6 @@ struct LevelCarouselView: View {
         withTransaction(transaction) {
             focused = store.lastOpened?.id ?? store.upNext?.id ?? store.levels.last?.id
         }
-    }
-}
-
-/// 카드 아래 시작 버튼. 잉크로 채운 알약이라 흰 배경에서도, 흰 카드 옆에서도 물러나지 않는다.
-private struct StartButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 16, weight: .bold, design: .rounded))
-            .foregroundStyle(Diorama.paper.swiftUI)
-            .padding(.horizontal, 52)
-            .padding(.vertical, 14)
-            .background {
-                Capsule(style: .continuous)
-                    .fill(Diorama.ink.swiftUI)
-                    .shadow(
-                        color: Diorama.shadow.swiftUI.opacity(configuration.isPressed ? 0.14 : 0.26),
-                        radius: configuration.isPressed ? 4 : 10,
-                        y: configuration.isPressed ? 2 : 5
-                    )
-            }
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.smooth(duration: 0.12), value: configuration.isPressed)
     }
 }
 

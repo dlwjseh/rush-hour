@@ -63,6 +63,35 @@ struct PlinthButtonStyle: ButtonStyle {
     }
 }
 
+/// 잉크로 채운 알약. **한 화면에 하나만 둔다** — 그 화면에서 할 일이 하나라고 말하는 버튼이다.
+///
+/// 흰 알약(`PlinthButtonStyle`)이 되돌리기·리셋처럼 곁가지 행동의 몸이라면, 이건 색을 뒤집어
+/// 그것들과 갈라선다. 무채색 계조에서 제일 어두운 `ink`라 흰 배경 위에서도, 흰 카드 위에서도
+/// 물러나지 않는다 — 판 그림을 본 눈이 다음으로 여기 걸린다.
+///
+/// 카드 폭이나 화면 폭에 맞추지 않고 **제 글자만큼만 넓다.** 카드 폭은 화면 크기에 따라
+/// 잘리므로(`LevelCarouselView.carousel`) 거기 맞추려 들면 어떤 화면에서는 카드보다 넓어진다.
+struct InkButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 16, weight: .bold, design: .rounded))
+            .foregroundStyle(Diorama.paper.swiftUI)
+            .padding(.horizontal, 52)
+            .padding(.vertical, 14)
+            .background {
+                Capsule(style: .continuous)
+                    .fill(Diorama.ink.swiftUI)
+                    .shadow(
+                        color: Diorama.shadow.swiftUI.opacity(configuration.isPressed ? 0.14 : 0.26),
+                        radius: configuration.isPressed ? 4 : 10,
+                        y: configuration.isPressed ? 2 : 5
+                    )
+            }
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.smooth(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
 /// 등급 하나에 색 하나. **수는 안 보여준다** — 이 게임이 재는 건 수가 아니라 "풀었나"다.
 extension Solver.Difficulty {
     /// 초록 → 주황 → 파랑 → 빨강. 정식 카드가 등급을 가르는 차례를 그대로 따랐다.

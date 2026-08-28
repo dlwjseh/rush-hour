@@ -47,6 +47,16 @@ final class LevelStore {
 
     var allCleared: Bool { upNext == nil }
 
+    /// 이 판 바로 다음 순서의 판. 마지막 판이면 nil이다.
+    ///
+    /// **`upNext`와 다른 값이다.** `upNext`는 "안 깬 것 중 제일 앞"이라 목록에 들어올 때
+    /// 어디에 놓을지를 정하고, 이건 그냥 **순서상 다음**이라 판을 깨고 이어서 할 때 쓴다 —
+    /// 깬 판을 다시 하고 나서 `upNext`로 넘기면 한참 앞으로 되돌아가 버린다.
+    func next(after level: Level) -> Level? {
+        guard let index = levels.firstIndex(where: { $0.id == level.id }) else { return nil }
+        return levels.indices.contains(index + 1) ? levels[index + 1] : nil
+    }
+
     // MARK: - 판 열고 닫기
 
     func open(_ level: Level) {

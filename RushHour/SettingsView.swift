@@ -32,7 +32,9 @@ struct SettingsView: View {
             Button("전부 지운다", role: .destructive) { store.resetProgress() }
             Button("그만두기", role: .cancel) {}
         } message: {
-            Text("깬 판이 모두 잠긴다. 되돌릴 수 없다.")
+            // **잠근다고 쓰지 마라 — 이 게임은 판을 잠그지 않는다.** 지워지는 건 깬 표시뿐이고
+            // 판은 그대로 다 열려 있다. 지우고 나서 뭐가 달라지는지를 그대로 적는다.
+            Text("깬 표시가 모두 지워진다. 되돌릴 수 없다.")
         }
     }
 
